@@ -17,8 +17,8 @@ create table if not exists public.dm_plans (
 
 insert into public.dm_plans (id, name, monthly_contacts, max_accounts, max_automations, follow_gate, price_dzd) values
   ('free',     'مجاني',     100,   1, 3,   true, 0),
-  ('pro',      'احترافي',   3000,  1, 50,  true, 1500),
-  ('business', 'أعمال',     20000, 5, 500, true, 4000)
+  ('pro',      'احترافي',   3000,  1, 50,  true, 1000),
+  ('business', 'أعمال',     20000, 5, 500, true, 2500)
 on conflict (id) do nothing;
 
 create table if not exists public.dm_profiles (
