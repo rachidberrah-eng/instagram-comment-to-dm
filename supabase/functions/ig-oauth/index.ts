@@ -5,7 +5,7 @@
 import { admin, APP_ID, APP_URL, appSecret, asUser, cors, FUNCTIONS_URL, GRAPH, json, randomToken } from "../_shared/ig.ts";
 
 const REDIRECT = `${FUNCTIONS_URL}/ig-oauth`;
-const SCOPES = ["instagram_business_basic", "instagram_business_manage_messages", "instagram_business_manage_comments"].join(",");
+const SCOPES = ["instagram_business_basic", "instagram_business_manage_messages", "instagram_business_manage_comments", "instagram_business_content_publish"].join(",");
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -19,7 +19,8 @@ Deno.serve(async (req) => {
     const { data: prof } = await db.from("dm_profiles").select("plan").eq("user_id", user.id).maybeSingle();
     const { data: plan } = await db.from("dm_plans").select("max_accounts").eq("id", prof?.plan ?? "free").maybeSingle();
     const { count } = await db.from("dm_accounts").select("id", { count: "exact", head: true }).eq("owner", user.id).neq("status", "disconnected");
-    if ((count ?? 0) >= (plan?.max_accounts ?? 1)) return json({ error: "account_limit" }, 403);
+    const body = await req.json().catch(() => ({}));
+    if (!body.reconnect && (count ?? 0) >= (plan?.max_accounts ?? 1)) return json({ error: "account_limit" }, 403);
 
     const nonce = randomToken(16);
     await db.from("dm_oauth_states").delete().lt("created_at", new Date(Date.now() - 3600e3).toISOString());

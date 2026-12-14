@@ -21,6 +21,7 @@
 
   <div class="tabs" id="tabs">
     <button class="on" data-t="autos">الأتمتات</button>
+    <button data-t="publish">📅 النشر والجدولة</button>
     <button data-t="contacts">جهات الاتصال</button>
     <button data-t="activity">النشاط</button>
     <button data-t="admin" id="adminTab" style="display:none">الإدارة</button>
@@ -29,6 +30,30 @@
   <section id="t-autos">
     <div class="row" style="margin-bottom:12px"><h2 style="margin:0">الأتمتات</h2><div class="spacer"></div><button class="btn" id="newAuto">+ أتمتة جديدة</button></div>
     <div class="grid g2" id="autoList"></div>
+  </section>
+  <section id="t-publish" style="display:none">
+    <div class="grid g2">
+      <div class="card">
+        <h3 style="margin-top:0">ريل جديد</h3>
+        <label>الفيديو (MP4، عمودي 9:16، حتى 100 ميغابايت)</label>
+        <input type="file" id="pbFile" accept="video/mp4,video/quicktime">
+        <label>النص (Caption)</label>
+        <textarea id="pbCaption" rows="6" placeholder="النص والهاشتاغات… مثال: علّق «سقوط» وتصلك المجلة في الخاص"></textarea>
+        <label>موعد النشر</label>
+        <div class="row"><input type="datetime-local" id="pbWhen" style="flex:1"><button class="btn ghost small" id="pbNow">الآن</button><button class="btn ghost small" id="pb20">اليوم 20:00</button></div>
+        <div class="hint">اتركه فارغًا للنشر فورًا. التوقيت حسب ساعة جهازك.</div>
+        <label class="row" style="font-weight:400"><input type="checkbox" id="pbFeed" checked style="width:auto"> يظهر أيضًا في شبكة المنشورات (Feed)</label>
+        <div class="row" style="margin-top:12px"><button class="btn" id="pbGo">جدولة / نشر</button></div>
+        <div class="hint" id="pbMsg"></div>
+        <div class="bar" style="margin-top:8px"><i id="pbBar" style="width:0"></i></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">المنشورات</h3>
+        <div class="hint">يفحص النظام المواعيد كل 5 دقائق وينشر تلقائيًا. يحتاج Instagram بضع دقائق لمعالجة الفيديو.</div>
+        <div id="pbList" style="margin-top:8px"></div>
+        <div class="hint" style="margin-top:10px">إن ظهر خطأ صلاحية: <button class="btn ghost small" id="pbReconnect">حدّث صلاحيات إنستغرام</button></div>
+      </div>
+    </div>
   </section>
   <section id="t-contacts" style="display:none"><div class="card"><table><thead><tr><th>المستخدم</th><th>يتابعك؟</th><th>أول تفاعل</th><th>آخر تفاعل</th></tr></thead><tbody id="contactRows"></tbody></table></div></section>
   <section id="t-activity" style="display:none"><div class="card"><table><thead><tr><th>الوقت</th><th>الحدث</th><th>الأتمتة</th><th>التفاصيل</th></tr></thead><tbody id="eventRows"></tbody></table></div></section>
@@ -192,9 +217,57 @@ async function loadAutos() {
 // ---------- tabs ----------
 document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
-  ["autos", "contacts", "activity", "admin"].forEach((t) => $("t-" + t).style.display = t === b.dataset.t ? "" : "none");
-  ({ contacts: loadContacts, activity: loadActivity, admin: loadAdmin })[b.dataset.t]?.();
+  ["autos", "publish", "contacts", "activity", "admin"].forEach((t) => $("t-" + t).style.display = t === b.dataset.t ? "" : "none");
+  ({ publish: loadPosts, contacts: loadContacts, activity: loadActivity, admin: loadAdmin })[b.dataset.t]?.();
 });
+
+// ---------- publishing ----------
+const PST = { scheduled: "⏰ مجدول", processing: "⏳ يُعالج في إنستغرام", published: "✅ نُشر", error: "❌ خطأ", canceled: "ملغى" };
+const PERR = (m) => /permission|scope|OAuthException|not authorized|#10|#200/i.test(m || "") ? "الصلاحية غير مفعّلة — اضغط «حدّث صلاحيات إنستغرام»." : (m || "");
+async function loadPosts() {
+  if (!account) { $("pbList").innerHTML = '<div class="muted">اربط حساب إنستغرام أولًا.</div>'; return; }
+  const r = await call("ig-publish", { action: "list" });
+  const items = r.items || [];
+  $("pbList").innerHTML = items.length ? items.map((p) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+    <div class="row"><b>${PST[p.status] || p.status}</b><span class="muted">${fmt(p.scheduled_at)}</span><div class="spacer"></div>
+    ${p.permalink ? `<a class="btn ghost small" target="_blank" href="${esc(p.permalink)}">فتح</a>` : ""}
+    ${p.status === "scheduled" ? `<button class="btn ghost small" data-cancel="${p.id}">إلغاء</button>` : ""}
+    ${p.status === "processing" ? `<button class="btn ghost small" data-check="${p.id}">تحديث</button>` : ""}</div>
+    <div class="hint">${esc((p.caption || "").slice(0, 90))}</div>${p.error ? `<div class="hint" style="color:var(--bad)">${esc(PERR(p.error))}</div>` : ""}</div>`).join("")
+    : '<div class="muted">لا توجد منشورات بعد.</div>';
+}
+$("pbList").onclick = async (e) => {
+  const c = e.target.dataset.cancel, k = e.target.dataset.check;
+  if (c && confirm("إلغاء هذا المنشور؟")) { await call("ig-publish", { action: "cancel", id: c }); loadPosts(); }
+  if (k) { await call("ig-publish", { action: "check", id: k }); loadPosts(); }
+};
+const pad = (n) => String(n).padStart(2, "0");
+const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+$("pbNow").onclick = () => $("pbWhen").value = "";
+$("pb20").onclick = () => { const d = new Date(); d.setHours(20, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); $("pbWhen").value = localInput(d); };
+$("pbReconnect").onclick = async () => { const r = await call("ig-oauth", { reconnect: true }); if (r.url) location.href = r.url; else toast("تعذر بدء الربط"); };
+$("pbGo").onclick = async () => {
+  if (!account) return toast("اربط حساب إنستغرام أولًا");
+  const f = $("pbFile").files[0]; if (!f) { $("pbMsg").textContent = "اختر الفيديو."; return; }
+  if (f.size > 100 * 1024 * 1024) { $("pbMsg").textContent = "الفيديو أكبر من 100 ميغابايت."; return; }
+  const when = $("pbWhen").value ? new Date($("pbWhen").value) : null;
+  $("pbGo").disabled = true; $("pbBar").style.width = "10%";
+  try {
+    $("pbMsg").textContent = "جارٍ رفع الفيديو…";
+    const u = await call("ig-publish", { action: "upload_url", account_id: account.id, ext: (f.name.split(".").pop() || "mp4").toLowerCase() });
+    if (u.error) throw new Error(u.error);
+    const { error } = await sb.storage.from("posts").uploadToSignedUrl(u.path, u.token, f, { contentType: f.type || "video/mp4" });
+    if (error) throw error;
+    $("pbBar").style.width = "60%";
+    const r = await call("ig-publish", { action: "create", account_id: account.id, path: u.path, caption: $("pbCaption").value, share_to_feed: $("pbFeed").checked, scheduled_at: when ? when.toISOString() : null });
+    if (r.error) throw new Error(r.error);
+    $("pbBar").style.width = "100%";
+    $("pbMsg").textContent = r.status === "scheduled" ? "✅ جُدول، سيُنشر تلقائيًا في موعده." : r.status === "error" ? "❌ فشل — انظر القائمة." : "⏳ أُرسل إلى إنستغرام ويُعالج الآن، سيُنشر خلال دقائق.";
+    $("pbFile").value = ""; $("pbCaption").value = "";
+    loadPosts();
+  } catch (e) { $("pbMsg").textContent = "خطأ: " + e.message; }
+  $("pbGo").disabled = false;
+};
 
 async function loadContacts() {
   if (!account) return;
