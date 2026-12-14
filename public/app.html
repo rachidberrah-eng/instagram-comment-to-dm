@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة التحكم — Berrah DM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo">⚡ <span>Berrah DM</span></div>
+    <div class="row"><span class="pill" id="planPill">…</span><span class="muted ltr" id="who"></span><button class="btn ghost small" id="logout">خروج</button></div>
+  </header>
+
+  <div class="grid g3" style="margin-bottom:14px">
+    <div class="card"><div class="muted">جهات الاتصال هذا الشهر</div><div class="stat" id="usageNum">0</div><div class="bar"><i id="usageBar" style="width:0"></i></div><div class="hint" id="usageHint"></div></div>
+    <div class="card"><div class="muted">روابط أُرسلت</div><div class="stat" id="linksNum">0</div><div class="hint">منذ البداية</div></div>
+    <div class="card"><div class="muted">حساب إنستغرام</div><div id="accBox" class="row" style="margin-top:6px"></div></div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="on" data-t="autos">الأتمتات</button>
+    <button data-t="contacts">جهات الاتصال</button>
+    <button data-t="activity">النشاط</button>
+    <button data-t="admin" id="adminTab" style="display:none">الإدارة</button>
+  </div>
+
+  <section id="t-autos">
+    <div class="row" style="margin-bottom:12px"><h2 style="margin:0">الأتمتات</h2><div class="spacer"></div><button class="btn" id="newAuto">+ أتمتة جديدة</button></div>
+    <div class="grid g2" id="autoList"></div>
+  </section>
+  <section id="t-contacts" style="display:none"><div class="card"><table><thead><tr><th>المستخدم</th><th>يتابعك؟</th><th>أول تفاعل</th><th>آخر تفاعل</th></tr></thead><tbody id="contactRows"></tbody></table></div></section>
+  <section id="t-activity" style="display:none"><div class="card"><table><thead><tr><th>الوقت</th><th>الحدث</th><th>الأتمتة</th><th>التفاصيل</th></tr></thead><tbody id="eventRows"></tbody></table></div></section>
+  <section id="t-admin" style="display:none"><div class="card"><table><thead><tr><th>البريد</th><th>الاسم</th><th>الخطة</th><th>تنتهي في</th><th></th></tr></thead><tbody id="adminRows"></tbody></table></div></section>
+  <footer><a href="privacy.html">سياسة الخصوصية</a> · <a href="terms.html">الشروط</a></footer>
+</div>
+
+<!-- editor -->
+<div class="modal" id="editor">
+  <div class="card">
+    <div class="row"><h2 style="margin:0" id="edTitle">أتمتة جديدة</h2><div class="spacer"></div><button class="btn ghost small" id="edClose">✕</button></div>
+    <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);margin-top:8px">
+      <div>
+        <label>اسم الأتمتة</label><input id="f_name" placeholder="مثال: مجلة الأقمار">
+        <label>على أي منشور؟</label>
+        <div class="media-grid" id="mediaGrid"><div class="all sel" data-id="">كل المنشورات والريلز</div></div>
+        <div class="hint" id="mediaHint">اختر منشورًا محددًا أو اترك «كل المنشورات».</div>
+
+        <label>الكلمات المفتاحية</label><input id="f_keywords" placeholder="أقمار، اقمار، رابط">
+        <div class="hint">افصل بينها بفاصلة. لا يهم الشكل: أقمار = اقمار. اتركها فارغة واختر «أي تعليق» لتعمل مع كل التعليقات.</div>
+        <div class="row" style="margin-top:6px">
+          <select id="f_mode" style="width:auto"><option value="contains">التعليق يحتوي الكلمة</option><option value="exact">التعليق هو الكلمة فقط</option><option value="any">أي تعليق</option></select>
+          <label class="row" style="margin:0;font-weight:400"><span class="switch"><input type="checkbox" id="f_dm"><span></span></span> تعمل أيضًا إذا أُرسلت الكلمة في الخاص</label>
+        </div>
+
+        <label>ردود علنية تحت التعليق (اختياري)</label><textarea id="f_public" placeholder="أرسلنا لك الرابط في الخاص 📩&#10;تفقد رسائلك 🎁"></textarea>
+        <div class="hint">سطر لكل رد؛ يُختار واحد عشوائيًا في كل مرة.</div>
+
+        <label>الرسالة الأولى في الخاص</label><textarea id="f_open"></textarea>
+        <label>نص الزر</label><input id="f_openBtn" maxlength="20">
+
+        <div class="row" style="margin-top:14px"><span class="switch"><input type="checkbox" id="f_follow"><span></span></span><b>اشترط أن يتابعك قبل إرسال الرابط</b></div>
+        <div id="followBox">
+          <label>رسالة لمن لا يتابعك</label><textarea id="f_followMsg"></textarea>
+          <label>نص زر «تابعت»</label><input id="f_followBtn" maxlength="20">
+        </div>
+
+        <label>رسالة الرابط</label><textarea id="f_linkMsg"></textarea>
+        <label>الرابط</label><input id="f_url" class="ltr" placeholder="https://drive.google.com/...">
+        <label>نص زر الرابط</label><input id="f_linkBtn" maxlength="20">
+        <div class="row" style="margin-top:18px"><button class="btn" id="edSave">حفظ</button><button class="btn danger small" id="edDelete" style="display:none">حذف</button><span class="muted" id="edMsg"></span></div>
+      </div>
+      <div><div class="phone" id="preview"></div></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const C = window.BERRAH_DM;
+const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+const FN = C.SUPABASE_URL + "/functions/v1";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", 3500); };
+const fmt = (d) => d ? new Date(d).toLocaleString("fr-DZ", { dateStyle: "short", timeStyle: "short" }) : "—";
+const KIND = { comment: "تعليق", opening_sent: "رسالة أولى", public_reply: "رد علني", follow_prompt: "طلب متابعة", link_sent: "أُرسل الرابط ✅", limit: "تجاوز حد الخطة ⚠️", error: "خطأ ❌" };
+const ERR = { denied: "ألغيت الربط.", state: "انتهت صلاحية الطلب، أعد المحاولة.", exchange: "فشل الربط مع إنستغرام. تأكد أن الحساب احترافي (Business أو Creator).", taken: "هذا الحساب مربوط بمستخدم آخر.", missing: "رد غير مكتمل من إنستغرام." };
+
+let session, profile, plan, accounts = [], account = null, autos = [], media = [], editing = null, stats = {};
+
+async function call(fn, body) {
+  const r = await fetch(`${FN}/${fn}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token, apikey: C.SUPABASE_ANON_KEY }, body: JSON.stringify(body || {}) });
+  return r.json();
+}
+
+(async function init() {
+  const { data } = await sb.auth.getSession();
+  session = data.session; if (!session) { location.href = "index.html#auth"; return; }
+  if (location.hash === "#reset") {
+    const p = prompt("اكتب كلمة السر الجديدة (8 أحرف على الأقل):");
+    if (p && p.length >= 8) { await sb.auth.updateUser({ password: p }); toast("تم تغيير كلمة السر"); }
+    history.replaceState(null, "", "app.html");
+  }
+  const q = new URLSearchParams(location.search);
+  if (q.get("connected")) toast("تم ربط حساب إنستغرام ✅");
+  if (q.get("ig_error")) toast(ERR[q.get("ig_error")] || "تعذر الربط");
+  if (q.size) history.replaceState(null, "", "app.html");
+  $("who").textContent = session.user.email;
+  await loadAll();
+})();
+
+async function loadAll() {
+  ({ data: profile } = await sb.from("dm_profiles").select("*").eq("user_id", session.user.id).maybeSingle());
+  const planId = profile && (!profile.plan_expires_at || new Date(profile.plan_expires_at) > new Date()) ? profile.plan : "free";
+  ({ data: plan } = await sb.from("dm_plans").select("*").eq("id", planId).maybeSingle());
+  $("planPill").textContent = "خطة: " + (plan?.name || "مجاني") + (profile?.plan_expires_at && planId !== "free" ? " حتى " + new Date(profile.plan_expires_at).toLocaleDateString("fr-DZ") : "");
+  $("adminTab").style.display = profile?.is_admin ? "" : "none";
+
+  ({ data: accounts } = await sb.from("dm_accounts").select("*").neq("status", "disconnected").order("connected_at"));
+  account = accounts?.[0] || null;
+  renderAccount();
+
+  const { data: usage } = await sb.from("dm_usage").select("*");
+  const used = (usage || []).reduce((s, u) => s + (u.contacts_this_month || 0), 0);
+  const links = (usage || []).reduce((s, u) => s + (u.links_sent || 0), 0);
+  $("usageNum").textContent = used.toLocaleString("fr-FR");
+  $("linksNum").textContent = links.toLocaleString("fr-FR");
+  const lim = plan?.monthly_contacts || 100;
+  $("usageBar").style.width = Math.min(100, used / lim * 100) + "%";
+  $("usageHint").textContent = `من أصل ${lim.toLocaleString("fr-FR")} في خطتك` + (used >= lim ? " — وصلت للحد، رقّ خطتك" : "");
+  await loadAutos();
+}
+
+function renderAccount() {
+  const box = $("accBox");
+  if (!account) {
+    box.innerHTML = `<button class="btn" id="connect">ربط حساب إنستغرام</button><div class="hint">يجب أن يكون الحساب احترافيًا (Business أو Creator).</div>`;
+    $("connect").onclick = connect; $("newAuto").disabled = true; return;
+  }
+  $("newAuto").disabled = false;
+  box.innerHTML = `${account.profile_picture_url ? `<img src="${esc(account.profile_picture_url)}" style="width:38px;height:38px;border-radius:50%">` : ""}
+    <b class="ltr">@${esc(account.username)}</b> ${account.status === "expired" ? '<span class="pill warn">انتهت الصلاحية</span>' : '<span class="pill ok">متصل</span>'}
+    <div class="spacer"></div>${account.status === "expired" ? '<button class="btn small" id="connect">إعادة الربط</button>' : ""}<button class="btn ghost small" id="disc">فصل</button>`;
+  if ($("connect")) $("connect").onclick = connect;
+  $("disc").onclick = async () => {
+    if (!confirm("فصل الحساب يوقف كل الأتمتات. هل أنت متأكد؟")) return;
+    await call("ig-api", { action: "disconnect", account_id: account.id }); toast("تم الفصل"); loadAll();
+  };
+}
+
+async function connect() {
+  const r = await call("ig-oauth");
+  if (r.url) location.href = r.url;
+  else toast(r.error === "account_limit" ? "خطتك تسمح بعدد محدود من الحسابات" : "تعذر بدء الربط");
+}
+
+async function loadAutos() {
+  if (!account) { $("autoList").innerHTML = `<div class="card empty">اربط حساب إنستغرام أولًا لتنشئ أول أتمتة.</div>`; return; }
+  ({ data: autos } = await sb.from("dm_automations").select("*").eq("account_id", account.id).order("created_at", { ascending: false }));
+  const { data: ev } = await sb.from("dm_events").select("automation_id, kind").eq("account_id", account.id).order("id", { ascending: false }).limit(20000);
+  stats = {};
+  (ev || []).forEach((e) => { const s = stats[e.automation_id] ||= {}; s[e.kind] = (s[e.kind] || 0) + 1; });
+  $("autoList").innerHTML = autos.length ? autos.map((a) => {
+    const s = stats[a.id] || {};
+    return `<div class="card">
+      <div class="row">${a.media_thumb ? `<img src="${esc(a.media_thumb)}" style="width:46px;height:46px;border-radius:8px;object-fit:cover">` : `<span class="pill">كل المنشورات</span>`}
+        <b>${esc(a.name)}</b><div class="spacer"></div>
+        <label class="switch"><input type="checkbox" ${a.active ? "checked" : ""} data-toggle="${a.id}"><span></span></label></div>
+      <div class="muted" style="margin:6px 0">${a.match_mode === "any" ? "أي تعليق" : "الكلمات: " + esc((a.keywords || []).join("، "))} ${a.require_follow ? '· <span class="pill ok">شرط المتابعة</span>' : ""}</div>
+      <div class="row" style="font-size:14px"><span>💬 ${s.comment || 0}</span><span>📩 ${s.opening_sent || 0}</span><span>👤 ${s.follow_prompt || 0}</span><span>🔗 ${s.link_sent || 0}</span>${s.error ? `<span style="color:var(--bad)">❌ ${s.error}</span>` : ""}
+        <div class="spacer"></div><button class="btn ghost small" data-edit="${a.id}">تعديل</button></div>
+    </div>`;
+  }).join("") : `<div class="card empty">لا توجد أتمتات بعد. اضغط «أتمتة جديدة».</div>`;
+  document.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => openEditor(autos.find((a) => a.id === b.dataset.edit)));
+  document.querySelectorAll("[data-toggle]").forEach((c) => c.onchange = async () => {
+    const { error } = await sb.from("dm_automations").update({ active: c.checked }).eq("id", c.dataset.toggle);
+    toast(error ? "خطأ: " + error.message : c.checked ? "تم التفعيل" : "تم الإيقاف");
+  });
+}
+
+// ---------- tabs ----------
+document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  ["autos", "contacts", "activity", "admin"].forEach((t) => $("t-" + t).style.display = t === b.dataset.t ? "" : "none");
+  ({ contacts: loadContacts, activity: loadActivity, admin: loadAdmin })[b.dataset.t]?.();
+});
+
+async function loadContacts() {
+  if (!account) return;
+  const { data } = await sb.from("dm_contacts").select("*").eq("account_id", account.id).order("last_seen", { ascending: false }).limit(500);
+  $("contactRows").innerHTML = (data || []).map((c) => `<tr><td class="ltr">${c.username ? "@" + esc(c.username) : esc(c.igsid)}</td><td>${c.is_follower === true ? "✅" : c.is_follower === false ? "❌" : "—"}</td><td>${fmt(c.first_seen)}</td><td>${fmt(c.last_seen)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">لا أحد بعد</td></tr>`;
+}
+
+async function loadActivity() {
+  if (!account) return;
+  const { data } = await sb.from("dm_events").select("*").eq("account_id", account.id).order("id", { ascending: false }).limit(200);
+  const names = Object.fromEntries((autos || []).map((a) => [a.id, a.name]));
+  $("eventRows").innerHTML = (data || []).map((e) => `<tr><td>${fmt(e.created_at)}</td><td>${KIND[e.kind] || e.kind}</td><td>${esc(names[e.automation_id] || "")}</td><td class="muted">${esc(e.detail || "")}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">لا نشاط بعد</td></tr>`;
+}
+
+async function loadAdmin() {
+  const [{ data: profs }, { data: plans }] = await Promise.all([sb.from("dm_profiles").select("*").order("created_at", { ascending: false }), sb.from("dm_plans").select("*").order("price_dzd")]);
+  $("adminRows").innerHTML = (profs || []).map((p) => `<tr data-u="${p.user_id}"><td class="ltr">${esc(p.email)}</td><td>${esc(p.full_name)}</td>
+    <td><select class="pp">${plans.map((x) => `<option value="${x.id}" ${x.id === p.plan ? "selected" : ""}>${x.name}</option>`).join("")}</select></td>
+    <td><input type="date" class="pe" value="${p.plan_expires_at ? p.plan_expires_at.slice(0, 10) : ""}"></td>
+    <td><button class="btn small">حفظ</button></td></tr>`).join("");
+  document.querySelectorAll("#adminRows tr").forEach((tr) => tr.querySelector("button").onclick = async () => {
+    const d = tr.querySelector(".pe").value;
+    const { error } = await sb.from("dm_profiles").update({ plan: tr.querySelector(".pp").value, plan_expires_at: d ? d + "T23:59:59Z" : null }).eq("user_id", tr.dataset.u);
+    toast(error ? "خطأ: " + error.message : "تم الحفظ");
+  });
+}
+
+// ---------- editor ----------
+const DEF = {
+  name: "", media_id: null, keywords: [], match_mode: "contains", dm_trigger: false, public_replies: ["أرسلنا لك الرابط في الخاص 📩", "تفقد رسائلك 🎁", "وصلك الرابط في الخاص ✅"],
+  opening_message: "مرحبًا 👋 شكرًا على تعليقك! اضغط الزر لتحصل على الرابط.", opening_button: "أرسل لي الرابط",
+  require_follow: true, follow_message: "يبدو أنك لا تتابع الحساب بعد 🙂 تابعنا ثم اضغط الزر من جديد.", follow_button: "تابعت ✅",
+  link_message: "تفضل الرابط 👇", link_url: "", link_button: "فتح الرابط",
+};
+
+async function openEditor(a) {
+  editing = a ? { ...a } : { ...DEF, account_id: account.id };
+  $("edTitle").textContent = a ? "تعديل الأتمتة" : "أتمتة جديدة";
+  $("edDelete").style.display = a ? "" : "none"; $("edMsg").textContent = "";
+  $("f_name").value = editing.name; $("f_keywords").value = (editing.keywords || []).join("، "); $("f_mode").value = editing.match_mode;
+  $("f_dm").checked = editing.dm_trigger; $("f_public").value = (editing.public_replies || []).join("\n");
+  $("f_open").value = editing.opening_message; $("f_openBtn").value = editing.opening_button;
+  $("f_follow").checked = editing.require_follow; $("f_followMsg").value = editing.follow_message; $("f_followBtn").value = editing.follow_button;
+  $("f_linkMsg").value = editing.link_message; $("f_url").value = editing.link_url; $("f_linkBtn").value = editing.link_button;
+  $("editor").classList.add("on"); renderMedia(); preview();
+  if (!media.length) {
+    $("mediaHint").textContent = "جارٍ تحميل منشوراتك…";
+    const r = await call("ig-api", { action: "media", account_id: account.id });
+    media = r.media || []; $("mediaHint").textContent = r.error ? "تعذر تحميل المنشورات: " + r.error : "اختر منشورًا محددًا أو اترك «كل المنشورات».";
+    renderMedia();
+  }
+}
+
+function renderMedia() {
+  const g = $("mediaGrid");
+  g.innerHTML = `<div class="all ${!editing.media_id ? "sel" : ""}" data-id="">كل المنشورات والريلز</div>` +
+    media.map((m) => `<div data-id="${m.id}" class="${editing.media_id === m.id ? "sel" : ""}" title="${esc((m.caption || "").slice(0, 80))}" style="background-image:url('${esc(m.thumbnail_url || m.media_url || "")}')"></div>`).join("");
+  g.querySelectorAll("div").forEach((d) => d.onclick = () => {
+    const m = media.find((x) => x.id === d.dataset.id);
+    editing.media_id = m ? m.id : null; editing.media_permalink = m?.permalink || null; editing.media_thumb = m ? (m.thumbnail_url || m.media_url) : null;
+    renderMedia();
+  });
+}
+
+function readForm() {
+  Object.assign(editing, {
+    name: $("f_name").value.trim() || "أتمتة جديدة",
+    keywords: $("f_keywords").value.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean),
+    match_mode: $("f_mode").value, dm_trigger: $("f_dm").checked,
+    public_replies: $("f_public").value.split("\n").map((s) => s.trim()).filter(Boolean),
+    opening_message: $("f_open").value.trim(), opening_button: $("f_openBtn").value.trim() || "أرسل لي الرابط",
+    require_follow: $("f_follow").checked, follow_message: $("f_followMsg").value.trim(), follow_button: $("f_followBtn").value.trim() || "تابعت ✅",
+    link_message: $("f_linkMsg").value.trim() || "تفضل الرابط 👇", link_url: $("f_url").value.trim(), link_button: $("f_linkBtn").value.trim() || "فتح الرابط",
+  });
+}
+
+function preview() {
+  readForm(); $("followBox").style.display = editing.require_follow ? "" : "none";
+  const kw = editing.keywords[0] || "رابط";
+  $("preview").innerHTML = `<div class="muted" style="font-size:12px;text-align:center">معاينة الرسائل</div>
+    <div class="bubble me">${esc(kw)}</div><div class="muted" style="font-size:11px;text-align:left">↑ تعليق على المنشور</div>
+    <div class="bubble">${esc(editing.opening_message)}<span class="b">${esc(editing.opening_button)}</span></div>
+    ${editing.require_follow ? `<div class="bubble">${esc(editing.follow_message)}<span class="b">${esc(editing.follow_button)}</span></div><div class="muted" style="font-size:11px">↑ فقط لمن لا يتابعك</div>` : ""}
+    <div class="bubble">${esc(editing.link_message)}${editing.link_url ? `<span class="b">${esc(editing.link_button)} ↗</span>` : ""}</div>`;
+}
+document.querySelectorAll("#editor input, #editor textarea, #editor select").forEach((el) => el.addEventListener("input", preview));
+
+$("newAuto").onclick = () => openEditor(null);
+$("edClose").onclick = () => $("editor").classList.remove("on");
+$("edSave").onclick = async () => {
+  readForm();
+  if (editing.match_mode !== "any" && !editing.keywords.length) { $("edMsg").textContent = "أضف كلمة مفتاحية واحدة على الأقل."; return; }
+  if (editing.link_url && !/^https:\/\//.test(editing.link_url)) { $("edMsg").textContent = "الرابط يجب أن يبدأ بـ https://"; return; }
+  const row = { ...editing }; delete row.id; delete row.created_at; row.updated_at = new Date().toISOString();
+  const { error } = editing.id ? await sb.from("dm_automations").update(row).eq("id", editing.id) : await sb.from("dm_automations").insert(row);
+  if (error) { $("edMsg").textContent = error.message.includes("automation_limit") ? "وصلت لحد الأتمتات في خطتك." : "خطأ: " + error.message; return; }
+  $("editor").classList.remove("on"); toast("تم الحفظ ✅"); loadAutos();
+};
+$("edDelete").onclick = async () => {
+  if (!confirm("حذف هذه الأتمتة؟")) return;
+  await sb.from("dm_automations").delete().eq("id", editing.id); $("editor").classList.remove("on"); toast("تم الحذف"); loadAutos();
+};
+$("logout").onclick = async () => { await sb.auth.signOut(); location.href = "index.html"; };
+</script>
+</body>
+</html>

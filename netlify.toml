@@ -1,5 +1,8 @@
 [build]
-  functions = "netlify/functions"
+  publish = "public"
 
-[functions]
-  node_bundler = "esbuild"
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
