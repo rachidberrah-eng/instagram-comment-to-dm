@@ -142,7 +142,7 @@ async function channel(input: string) {
 async function ai(task: string, input: string) {
   const key = await setting("gemini_api_key");
   if (!key) throw new Error("no_gemini_key");
-  const model = (await setting("gemini_model")) || "gemini-2.5-flash";
+  const model = (await setting("gemini_model")) || "gemini-3.5-flash-lite";
   const sys = `أنت خبير يوتيوب لقناة تعليمية جزائرية في الفيزياء (الأستاذ براح، Berrah Physics) موجّهة لتلاميذ السنة الثالثة ثانوي والباكالوريا.
 اكتب بالعربية الفصحى البسيطة. لا تخترع أرقامًا أو وعودًا. التزم بمنهاج الباك الجزائري.`;
   const prompts: Record<string, string> = {
@@ -154,9 +154,9 @@ async function ai(task: string, input: string) {
   };
   const prompt = prompts[task];
   if (!prompt) throw new Error("unknown_task");
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: sys }] },
       contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -165,7 +165,7 @@ async function ai(task: string, input: string) {
   });
   const j = await r.json();
   if (!r.ok) throw new Error(j?.error?.message ?? `gemini_${r.status}`);
-  const text = j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join("") ?? "{}";
+  const text = j?.candidates?.[0]?.content?.parts?.filter((p: any) => p.text && !p.thought).map((p: any) => p.text).join("") ?? "{}";
   try { return JSON.parse(text); } catch { return { raw: text }; }
 }
 
