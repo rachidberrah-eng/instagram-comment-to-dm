@@ -2,7 +2,7 @@
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 export const GRAPH = `https://graph.instagram.com/${Deno.env.get("IG_GRAPH_VERSION") ?? "v23.0"}`;
-export const APP_ID = Deno.env.get("IG_APP_ID") ?? "";
+export const APP_ID = Deno.env.get("IG_APP_ID") ?? "2173416863203813"; // public Instagram app id (CommentBot-IG)
 export const APP_SECRET = Deno.env.get("IG_APP_SECRET") ?? "";
 export const VERIFY_TOKEN = Deno.env.get("IG_VERIFY_TOKEN") ?? "";
 export const APP_URL = (Deno.env.get("APP_URL") ?? "https://berrah-instaa.netlify.app").replace(/\/$/, "");
