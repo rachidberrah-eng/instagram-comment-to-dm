@@ -91,6 +91,20 @@
           <div class="bar" style="margin-top:8px"><i id="stBar" style="width:0"></i></div>
         </div>
         <div class="card">
+          <h3 style="margin-top:0">🎥 توليد فيديو من وصف</h3>
+          <p class="muted" style="margin:0">نموذج Wan المجاني على Kaggle. مناسب لمشاهد الشرح القصيرة (بدون وجهك). اكتب بالعربية وسنترجمه تلقائيًا.</p>
+          <label>الوصف</label>
+          <textarea id="gnPrompt" placeholder="مثال: كرة معدنية تسقط سقوطًا حرًا من برج في يوم مشمس، تصوير بطيء، إضاءة سينمائية"></textarea>
+          <div class="row" style="margin-top:8px">
+            <select id="gnSec" style="width:auto"><option value="3">3 ثوانٍ (أسرع)</option><option value="5">5 ثوانٍ</option></select>
+            <select id="gnVert" style="width:auto"><option value="1">عمودي (ريلز)</option><option value="0">أفقي (يوتيوب)</option></select>
+            <button class="btn" id="gnGo">ولّد الفيديو</button>
+          </div>
+          <div class="hint" id="gnMsg"></div>
+        </div>
+      </div>
+      <div class="grid g2" style="margin-top:14px">
+        <div class="card">
           <h3 style="margin-top:0">النتيجة</h3>
           <div id="stOut" class="muted">لا توجد عملية بعد.</div>
           <h4>آخر العمليات</h4>
@@ -360,12 +374,23 @@ async function stPoll(job) {
 async function stList() {
   try {
     const { items } = await st({ action: "list" });
+    const kindLab = { bg: "🎬 خلفية", gen: "🎥 توليد" };
     const lab = { done: "✅ جاهز", running: "⏳ تعمل", error: "❌ فشل", uploading: "رفع", new: "جديد" };
     $("stList").innerHTML = items.length ? items.map((j) =>
-      `<div class="row" style="padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${new Date(j.created_at).toLocaleString("fr-FR")}</span><span>${lab[j.status] || j.status}</span>${j.status === "done" || j.status === "running" ? `<button class="btn ghost small" data-job="${j.id}">فتح</button>` : ""}</div>`).join("")
+      `<div class="row" style="padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${kindLab[j.kind] || ""} ${new Date(j.created_at).toLocaleString("fr-FR")}${j.params?.prompt ? `<div class="hint">${esc(j.params.prompt.slice(0, 60))}</div>` : ""}</span><span>${lab[j.status] || j.status}</span>${j.status === "done" || j.status === "running" ? `<button class="btn ghost small" data-job="${j.id}">فتح</button>` : ""}</div>`).join("")
       : '<div class="muted">لا توجد عمليات.</div>';
   } catch (_) {}
 }
+$("gnGo").onclick = async () => {
+  const prompt = $("gnPrompt").value.trim(); if (!prompt) { $("gnMsg").textContent = "اكتب وصفًا أولًا."; return; }
+  $("gnGo").disabled = true; $("gnMsg").textContent = "جارٍ الترجمة وتشغيل Kaggle…";
+  try {
+    const r = await st({ action: "gen_start", prompt, seconds: +$("gnSec").value, vertical: $("gnVert").value === "1" });
+    $("gnMsg").textContent = "بدأ التوليد (10–25 دقيقة). الوصف بالإنجليزية: " + r.prompt_en;
+    stList(); stPoll(r.job);
+  } catch (e) { $("gnMsg").textContent = "خطأ: " + (/too new/i.test(e.message) ? "حساب Kaggle جديد ولا يسمح بالتشغيل بعد. جرّب غدًا." : e.message); }
+  $("gnGo").disabled = false;
+};
 $("stList").onclick = (e) => { const j = e.target.dataset.job; if (j) stPoll(j); };
 $("stGo").onclick = async () => {
   const f = $("stFile").files[0];
@@ -382,7 +407,7 @@ $("stGo").onclick = async () => {
     $("stMsg").textContent = "جارٍ تشغيل Kaggle…";
     await st({ action: "start", job: u.job, params: { bg: $("stBg").value.trim(), blur: +$("stBlur").value } });
     stList(); stPoll(u.job);
-  } catch (e) { $("stMsg").textContent = "خطأ: " + e.message; }
+  } catch (e) { $("stMsg").textContent = "خطأ: " + (/too new/i.test(e.message) ? "حساب Kaggle جديد ولا يسمح بالتشغيل بعد. جرّب غدًا." : e.message); }
   $("stGo").disabled = false;
 };
 

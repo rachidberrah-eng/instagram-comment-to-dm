@@ -2,6 +2,7 @@
 // Flow: upload_url → browser uploads the video to Storage → start (pushes a Kaggle script) → status (polls Kaggle, returns the result URL).
 import { admin, asUser, cors, json } from "../_shared/ig.ts";
 import KERNEL from "./kernel.ts";
+import KERNEL_GEN from "./kernel_gen.ts";
 
 const db = admin();
 const BUCKET = "studio";
@@ -53,6 +54,32 @@ async function start(jobId: string, params: Record<string, unknown>) {
     blur: Math.max(0, Math.min(20, Number(params.blur ?? 0))),
   };
   const text = KERNEL.replace("__PARAMS__", JSON.stringify(P));
+  try {
+    await pushKernel(text);
+  } catch (e) {
+    await db.from("studio_jobs").update({ status: "error", error: (e as Error).message }).eq("id", jobId);
+    throw e;
+  }
+  await db.from("studio_jobs").update({ status: "running", output_path: output, params: P.bg === DEFAULT_BG ? { blur: P.blur } : { bg: P.bg, blur: P.blur }, updated_at: new Date().toISOString() }).eq("id", jobId);
+  return { ok: true };
+}
+
+async function toEnglish(prompt: string): Promise<string> {
+  if (!/[\u0600-\u06FF]/.test(prompt)) return prompt;
+  const key = await setting("gemini_api_key");
+  if (!key) return prompt;
+  const model = (await setting("gemini_model")) || "gemini-3.5-flash-lite";
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: `Rewrite this Arabic description as one detailed English prompt for a text-to-video model (scene, subject, motion, camera, lighting, style). Physics must be correct. Return only the prompt.\n\n${prompt}` }] }] }),
+  });
+  const j = await r.json().catch(() => ({}));
+  const t = j?.candidates?.[0]?.content?.parts?.filter((p: any) => p.text && !p.thought).map((p: any) => p.text).join("").trim();
+  return t || prompt;
+}
+
+async function pushKernel(text: string) {
   const user = await setting("kaggle_username");
   const { r } = await kaggle("kernels/push", {
     method: "POST",
@@ -64,8 +91,27 @@ async function start(jobId: string, params: Record<string, unknown>) {
   });
   const res = await r.json().catch(() => ({}));
   if (!r.ok || res.error) throw new Error(`kaggle_push: ${res.error ?? res.message ?? r.status}`);
-  await db.from("studio_jobs").update({ status: "running", output_path: output, params: P.bg === DEFAULT_BG ? { blur: P.blur } : { bg: P.bg, blur: P.blur }, updated_at: new Date().toISOString() }).eq("id", jobId);
-  return { ok: true, url: res.url ?? null, version: res.versionNumber ?? null };
+  return res;
+}
+
+async function genStart(prompt: string, seconds: number, vertical: boolean) {
+  if (!prompt.trim()) throw new Error("empty_prompt");
+  const { data: job, error } = await db.from("studio_jobs").insert({ kind: "gen", status: "new" }).select().single();
+  if (error) throw error;
+  const output = `out/${job.id}.mp4`;
+  const { data: up, error: e2 } = await db.storage.from(BUCKET).createSignedUploadUrl(output, { upsert: true });
+  if (e2) throw e2;
+  const en = await toEnglish(prompt);
+  const frames = seconds >= 5 ? 81 : 49; // 16 fps; Wan needs 4k+1 frames
+  const P = { output: up.signedUrl, prompt: en.replace(/'''/g, "'"), frames, steps: 30, vertical };
+  try {
+    await pushKernel(KERNEL_GEN.replace("__PARAMS__", JSON.stringify(P)));
+  } catch (e) {
+    await db.from("studio_jobs").update({ status: "error", error: (e as Error).message, params: { prompt, en, seconds, vertical } }).eq("id", job.id);
+    throw e;
+  }
+  await db.from("studio_jobs").update({ status: "running", output_path: output, params: { prompt, en, seconds, vertical }, updated_at: new Date().toISOString() }).eq("id", job.id);
+  return { job: job.id, prompt_en: en };
 }
 
 async function status(jobId: string) {
@@ -75,7 +121,7 @@ async function status(jobId: string) {
     const { data } = await db.storage.from(BUCKET).createSignedUrl(job.output_path, 24 * 3600, { download: `berrah-studio-${job.id.slice(0, 8)}.mp4` });
     return { status: "done", url: data?.signedUrl };
   }
-  // Output already uploaded?
+  if (job.status === "error") return { status: "error", error: job.error };
   const name = job.output_path?.split("/").pop();
   if (name) {
     const { data: list } = await db.storage.from(BUCKET).list("out", { search: name });
@@ -97,7 +143,7 @@ async function status(jobId: string) {
 }
 
 async function list() {
-  const { data } = await db.from("studio_jobs").select("id, kind, status, created_at, error").order("created_at", { ascending: false }).limit(20);
+  const { data } = await db.from("studio_jobs").select("id, kind, status, created_at, error, params").order("created_at", { ascending: false }).limit(20);
   return data ?? [];
 }
 
@@ -110,6 +156,7 @@ Deno.serve(async (req) => {
     switch (body.action) {
       case "upload_url": return json(await uploadUrl(String(body.kind ?? "bg"), String(body.ext ?? "mp4").replace(/[^a-z0-9]/gi, "")));
       case "start": return json(await start(String(body.job), body.params ?? {}));
+      case "gen_start": return json(await genStart(String(body.prompt ?? ""), +body.seconds || 3, body.vertical !== false));
       case "status": return json(await status(String(body.job)));
       case "list": return json({ items: await list() });
       case "ping": {
