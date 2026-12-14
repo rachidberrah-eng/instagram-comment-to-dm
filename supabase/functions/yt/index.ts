@@ -272,7 +272,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     switch (body.action) {
       case "status":
-        return json({ yt: !!(await setting("yt_api_key")), gemini: !!(await setting("gemini_api_key")) });
+        return json({ yt: !!(await setting("yt_api_key")), gemini: !!(await setting("gemini_api_key")), kaggle: !!(await setting("kaggle_token")) && !!(await setting("kaggle_username")) });
       case "keywords":
         return json({ items: await keywordIdeas(String(body.q ?? "").trim()) });
       case "keyword":
