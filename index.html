@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berrah DM — أرسل الرابط تلقائيًا لكل من يعلّق على إنستغرام</title>
+<meta name="description" content="أتمتة الرسائل الخاصة على إنستغرام: يعلّق المتابع بكلمة، فتصله رسالة خاصة بالرابط بعد التحقق من المتابعة.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo">⚡ <span>Berrah DM</span></div>
+    <div class="row"><a class="btn ghost small" href="#pricing">الأسعار</a><a class="btn small" href="#auth">ابدأ مجانًا</a></div>
+  </header>
+
+  <section class="hero">
+    <h1>كل تعليق على إنستغرام<br>يتحوّل إلى رسالة خاصة بالرابط</h1>
+    <p class="muted" style="font-size:18px;max-width:680px;margin:0 auto 22px">
+      يكتب المتابع كلمة مثل «رابط» تحت منشورك، فيرد عليه حسابك علنًا ويرسل له الرابط في الخاص
+      — بعد التأكد من أنه يتابعك. بدون أن تفتح هاتفك.
+    </p>
+    <a class="btn" href="#auth">أنشئ حسابك المجاني</a>
+  </section>
+
+  <section class="grid g3 feat" style="margin:30px 0">
+    <div class="card"><h3>💬 تعليق ← رسالة خاصة</h3><p class="muted">على منشور محدد أو على كل منشوراتك وريلزاتك، بكلمة مفتاحية واحدة أو عدة كلمات.</p></div>
+    <div class="card"><h3>✅ التحقق من المتابعة</h3><p class="muted">لا يصل الرابط إلا لمن يتابع حسابك، فتكبر صفحتك مع كل منشور.</p></div>
+    <div class="card"><h3>🗨️ رد علني تلقائي</h3><p class="muted">ردود متنوعة تحت التعليقات تزيد التفاعل وتُظهر للآخرين أن الرابط وصل.</p></div>
+    <div class="card"><h3>📩 كلمة في الخاص</h3><p class="muted">يمكن أيضًا أن تعمل الأتمتة عندما يرسل المتابع الكلمة مباشرة في الرسائل.</p></div>
+    <div class="card"><h3>📊 إحصائيات</h3><p class="muted">عدد التعليقات، الروابط المرسلة، ومن طُلب منهم المتابعة لكل أتمتة.</p></div>
+    <div class="card"><h3>🔒 رسمي وآمن</h3><p class="muted">يعتمد على واجهة Instagram الرسمية من Meta، دون كلمة سر حسابك.</p></div>
+  </section>
+
+  <section id="pricing" style="margin:40px 0">
+    <h2 style="text-align:center">الأسعار</h2>
+    <div class="grid g3" id="plans"></div>
+    <p class="muted" style="text-align:center;font-size:13px">«جهة الاتصال النشطة» = شخص مختلف تفاعلت معه الأتمتة خلال الشهر.</p>
+  </section>
+
+  <section id="auth" class="card" style="max-width:460px;margin:40px auto">
+    <div class="tabs"><button class="on" data-m="signup">حساب جديد</button><button data-m="login">تسجيل الدخول</button></div>
+    <form id="authForm">
+      <div id="nameRow"><label>الاسم</label><input id="name" autocomplete="name"></div>
+      <label>البريد الإلكتروني</label><input id="email" type="email" required autocomplete="email" class="ltr">
+      <label>كلمة السر</label><input id="pass" type="password" required minlength="8" autocomplete="current-password" class="ltr">
+      <div class="row" style="margin-top:16px"><button class="btn" id="go">إنشاء الحساب</button><a href="#" id="forgot" class="muted" style="font-size:13px">نسيت كلمة السر؟</a></div>
+      <p id="msg" class="muted"></p>
+    </form>
+  </section>
+
+  <footer>© Berrah DM — <a href="privacy.html">سياسة الخصوصية</a> · <a href="terms.html">الشروط</a> · <a href="deletion.html">حذف البيانات</a></footer>
+</div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const C = window.BERRAH_DM;
+const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+let mode = "signup";
+const $ = (id) => document.getElementById(id);
+
+sb.auth.getSession().then(({ data }) => { if (data.session) location.href = "app.html"; });
+
+document.querySelectorAll("#auth .tabs button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("#auth .tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  mode = b.dataset.m; $("nameRow").style.display = mode === "signup" ? "" : "none";
+  $("go").textContent = mode === "signup" ? "إنشاء الحساب" : "دخول"; $("msg").textContent = "";
+});
+
+$("authForm").onsubmit = async (e) => {
+  e.preventDefault(); $("go").disabled = true; $("msg").textContent = "…";
+  const email = $("email").value.trim(), password = $("pass").value;
+  const r = mode === "signup"
+    ? await sb.auth.signUp({ email, password, options: { data: { full_name: $("name").value.trim() }, emailRedirectTo: location.origin + "/app.html" } })
+    : await sb.auth.signInWithPassword({ email, password });
+  $("go").disabled = false;
+  if (r.error) { $("msg").textContent = "خطأ: " + r.error.message; return; }
+  if (r.data.session) location.href = "app.html";
+  else $("msg").textContent = "أرسلنا رسالة تأكيد إلى بريدك. افتحها ثم سجّل الدخول.";
+};
+
+$("forgot").onclick = async (e) => {
+  e.preventDefault();
+  const email = $("email").value.trim(); if (!email) { $("msg").textContent = "اكتب بريدك أولًا."; return; }
+  await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/app.html#reset" });
+  $("msg").textContent = "أرسلنا رابط إعادة تعيين كلمة السر إلى بريدك.";
+};
+
+sb.from("dm_plans").select("*").order("price_dzd").then(({ data }) => {
+  $("plans").innerHTML = (data || []).map((p) => `
+    <div class="card" style="text-align:center">
+      <h3 style="margin:0">${p.name}</h3>
+      <div class="stat">${p.price_dzd ? p.price_dzd.toLocaleString("fr-FR") + " دج" : "0 دج"}<span class="muted" style="font-size:14px">${p.price_dzd ? " / شهر" : ""}</span></div>
+      <p class="muted">${p.monthly_contacts.toLocaleString("fr-FR")} جهة اتصال نشطة شهريًا<br>${p.max_automations} أتمتة · ${p.max_accounts} حساب إنستغرام<br>التحقق من المتابعة ✅</p>
+    </div>`).join("");
+});
+</script>
+</body>
+</html>
