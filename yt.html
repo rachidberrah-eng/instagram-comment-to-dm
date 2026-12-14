@@ -40,12 +40,37 @@
     </div>
 
     <div class="tabs" id="tabs">
-      <button class="on" data-t="kw">🔎 الكلمات المفتاحية</button>
+      <button class="on" data-t="radar">📡 رادار المنافسين</button>
+      <button data-t="kw">🔎 الكلمات المفتاحية</button>
       <button data-t="ch">📊 تحليل القناة</button>
       <button data-t="ai">✍️ العناوين والأوصاف</button>
     </div>
 
-    <section id="t-kw">
+    <section id="t-radar">
+      <div class="grid g2">
+        <div class="card">
+          <h3 style="margin-top:0">القنوات التي أتابعها</h3>
+          <div class="row"><input id="compIn" class="ltr" placeholder="@handle أو رابط القناة" style="flex:1"><button class="btn" id="compAdd">إضافة</button></div>
+          <div id="compList" style="margin-top:10px"></div>
+          <div class="row" style="margin-top:10px"><input id="discIn" placeholder="ابحث عن منافسين: فيزياء بكالوريا" style="flex:1"><button class="btn ghost" id="discGo">اقترح قنوات</button></div>
+          <div id="discList" style="margin-top:8px"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">كيف يعمل الرادار؟</h3>
+          <p class="muted" style="margin:0">يفحص آخر 50 فيديو لكل قناة تتابعها، ويقارن مشاهدات كل فيديو بالمعدّل المعتاد لقناته. الفيديو الذي حقق ×3 أو أكثر يعني أن موضوعه أو عنوانه جذب الجمهور أكثر من المعتاد: هذه «أفكار رابحة» مجرَّبة.</p>
+          <div class="row" style="margin-top:12px">
+            <label style="margin:0">المدة</label><select id="rDays" style="width:auto"><option value="30">آخر 30 يومًا</option><option value="90" selected>آخر 90 يومًا</option><option value="365">آخر سنة</option></select>
+            <label style="margin:0">الحد الأدنى</label><select id="rMin" style="width:auto"><option value="2">×2</option><option value="3" selected>×3</option><option value="5">×5</option></select>
+          </div>
+          <div class="row" style="margin-top:12px"><button class="btn" id="rLoad">اعرض الأفكار الرابحة</button><button class="btn ghost" id="rRefresh">تحديث البيانات</button><button class="btn ghost" id="rIdeas">حوّلها إلى أفكار لقناتي ✨</button></div>
+          <div class="hint" id="rMsg"></div>
+        </div>
+      </div>
+      <div class="out" id="rIdeasOut" style="margin-top:14px;display:none"></div>
+      <div class="card" style="margin-top:14px"><h3 style="margin-top:0">الفيديوهات التي تفوّقت على قنواتها</h3><div id="rList" class="muted">أضف قنوات منافسة ثم اضغط «اعرض الأفكار الرابحة».</div></div>
+    </section>
+
+    <section id="t-kw" style="display:none">
       <div class="row"><input id="kwIn" placeholder="مثال: المتابعة الزمنية" style="flex:1"><button class="btn" id="kwGo">ابحث</button></div>
       <div class="grid g2" style="margin-top:14px">
         <div class="card"><h3 style="margin-top:0">ما يبحث عنه الناس في يوتيوب</h3><div class="hint">مرتّبة حسب الظهور في اقتراحات البحث. اضغط على أي عبارة لتقييمها.</div><div id="kwList"></div></div>
@@ -121,7 +146,7 @@ document.querySelectorAll("[data-save]").forEach((b) => b.onclick = async () => 
 $("tabs").onclick = (e) => {
   const t = e.target.dataset.t; if (!t) return;
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  ["kw", "ch", "ai"].forEach((x) => $("t-" + x).style.display = x === t ? "" : "none");
+  ["radar", "kw", "ch", "ai"].forEach((x) => $("t-" + x).style.display = x === t ? "" : "none");
 };
 
 // ---------- keywords ----------
@@ -204,13 +229,79 @@ document.querySelectorAll("[data-ai]").forEach((b) => b.onclick = async () => {
     if (r.titles) $("aiOut").textContent = r.titles.map((t, i) => `${i + 1}. ${t}`).join("\n");
     else if (r.description) $("aiOut").textContent = r.description;
     else if (r.tags) $("aiOut").textContent = r.tags.join(", ");
-    else if (r.ideas) $("aiOut").textContent = r.ideas.map((x, i) => `${i + 1}. ${x.title}\n   ${x.why}`).join("\n\n");
+    else if (r.ideas) $("aiOut").textContent = r.ideas.map((x, i) => `${i + 1}. ${x.title}\n   ${x.why}${x.tip ? "\n   💡 " + x.tip : ""}`).join("\n\n");
     else if (r.script) $("aiOut").textContent = r.script;
     else $("aiOut").textContent = r.raw || JSON.stringify(r, null, 2);
   } catch (e) { $("aiOut").textContent = e.message; }
 });
 
-start();
+// ---------- radar ----------
+let radarItems = [];
+async function loadComps() {
+  const { items } = await call({ action: "comp_list" });
+  $("compList").innerHTML = items.length ? items.map((c) =>
+    `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><img src="${esc(c.thumb)}" style="width:32px;height:32px;border-radius:50%" alt="">
+     <div style="flex:1">${esc(c.title)} <span class="hint ltr">${esc(c.handle || "")}</span><div class="hint">${fmt(c.subs)} مشترك • المعدّل ${fmt(c.median_views)} مشاهدة</div></div>
+     <button class="btn ghost small" data-rm="${esc(c.channel_id)}">حذف</button></div>`).join("")
+    : '<div class="muted">لا توجد قنوات بعد.</div>';
+  return items;
+}
+$("compList").onclick = async (e) => {
+  const id = e.target.dataset.rm; if (!id) return;
+  await call({ action: "comp_remove", id }); loadComps();
+};
+async function addComp(ch) {
+  $("rMsg").textContent = "جارٍ إضافة القناة وفحص فيديوهاتها…";
+  try { const r = await call({ action: "comp_add", channel: ch }); $("rMsg").textContent = `أُضيفت: ${r.title}`; await loadComps(); }
+  catch (e) { $("rMsg").textContent = e.message; }
+}
+$("compAdd").onclick = () => { const v = $("compIn").value.trim(); if (v) { $("compIn").value = ""; addComp(v); } };
+$("discGo").onclick = async () => {
+  $("discList").innerHTML = '<div class="muted">جارٍ البحث…</div>';
+  try {
+    const { items } = await call({ action: "discover", q: $("discIn").value.trim() });
+    $("discList").innerHTML = items.length ? items.map((c) =>
+      `<div class="row" style="padding:5px 0"><img src="${esc(c.thumb)}" style="width:28px;height:28px;border-radius:50%" alt="">
+       <div style="flex:1">${esc(c.title)}<div class="hint">${fmt(c.subs)} مشترك • ${fmt(c.videos)} فيديو ${c.country ? "• " + esc(c.country) : ""}</div></div>
+       <button class="btn small" data-add="${esc(c.id)}">+ تابع</button></div>`).join("") : '<div class="muted">لا نتائج.</div>';
+  } catch (e) { $("discList").innerHTML = `<div class="bad">${esc(e.message)}</div>`; }
+};
+$("discList").onclick = (e) => { const id = e.target.dataset.add; if (id) { e.target.closest(".row").remove(); addComp(id); } };
+$("rLoad").onclick = async () => {
+  $("rList").innerHTML = '<div class="muted">جارٍ التحميل…</div>';
+  try {
+    const { items } = await call({ action: "radar", days: +$("rDays").value, min: +$("rMin").value });
+    radarItems = items;
+    $("rList").innerHTML = items.length ? items.map((v) => {
+      const days = Math.max(1, Math.round((Date.now() - new Date(v.published_at)) / 864e5));
+      return `<div class="vid"><img src="${esc(v.thumb)}" alt=""><div><a target="_blank" href="https://youtu.be/${v.video_id}">${esc(v.title)}</a>
+        <div class="hint">${esc(v.channel)} • ${fmt(v.views)} مشاهدة • منذ ${days} يوم • ${v.seconds && v.seconds <= 180 ? "Short" : "طويل"}</div>
+        <span class="pill ok">×${v.outlier} من معدّل القناة</span></div></div>`;
+    }).join("") : '<div class="muted">لا توجد فيديوهات بهذا المستوى. جرّب ×2 أو مدة أطول، أو أضف قنوات.</div>';
+  } catch (e) { $("rList").innerHTML = `<div class="bad">${esc(e.message)}</div>`; }
+};
+$("rRefresh").onclick = async () => {
+  $("rMsg").textContent = "جارٍ تحديث بيانات القنوات…";
+  try { const r = await call({ action: "radar_refresh", force: true }); $("rMsg").textContent = `حُدّثت ${r.refreshed} قناة.`; loadComps(); $("rLoad").click(); }
+  catch (e) { $("rMsg").textContent = e.message; }
+};
+$("rIdeas").onclick = async () => {
+  if (!radarItems.length) { $("rMsg").textContent = "اعرض الأفكار الرابحة أولًا."; return; }
+  const input = radarItems.slice(0, 15).map((v) => `${v.title} | ×${v.outlier}`).join("\n");
+  $("rIdeasOut").style.display = ""; $("rIdeasOut").textContent = "جارٍ استخراج الأفكار…";
+  let r;
+  try { r = await call({ action: "ai", task: "radar", input }); }
+  catch (e) { try { await new Promise((ok) => setTimeout(ok, 2500)); r = await call({ action: "ai", task: "radar", input }); } catch (e2) { $("rIdeasOut").textContent = e2.message; return; } }
+  $("rIdeasOut").textContent = (r.ideas || []).map((x, i) => `${i + 1}. ${x.title}\n   لماذا نجح الأصل: ${x.why}\n   💡 ${x.tip || ""}`).join("\n\n") || r.raw || "";
+};
+async function initRadar() {
+  try {
+    const comps = await loadComps();
+    if (comps.length) { call({ action: "radar_refresh" }).then(() => $("rLoad").click()).catch(() => {}); }
+  } catch (_) {}
+}
+
+start().then(initRadar);
 </script>
 </body>
 </html>
