@@ -16,7 +16,8 @@
   <div class="grid g3" style="margin-bottom:14px">
     <div class="card"><div class="muted">جهات الاتصال هذا الشهر</div><div class="stat" id="usageNum">0</div><div class="bar"><i id="usageBar" style="width:0"></i></div><div class="hint" id="usageHint"></div></div>
     <div class="card"><div class="muted">روابط أُرسلت</div><div class="stat" id="linksNum">0</div><div class="hint">منذ البداية</div></div>
-    <div class="card"><div class="muted">حساب إنستغرام</div><div id="accBox" class="row" style="margin-top:6px"></div></div>
+    <div class="card"><div class="muted">حساب إنستغرام</div><div id="accBox" class="row" style="margin-top:6px"></div>
+      <div class="muted" style="margin-top:10px">صفحة فيسبوك</div><div id="fbBox" style="margin-top:6px"></div></div>
   </div>
 
   <div class="tabs" id="tabs">
@@ -63,6 +64,10 @@
       <p class="muted" style="margin:0">من Meta for Developers ← CommentBot ← Cas d’utilisation ← API Instagram ← «Configuration de l’API avec la connexion Instagram» ← «Clé secrète Instagram» ← Afficher، ثم انسخه هنا.</p>
       <div class="row" style="margin-top:10px"><input id="appSecret" type="password" class="ltr" placeholder="الصق المفتاح هنا" style="flex:1" autocomplete="off"><button class="btn" id="saveSecret">حفظ</button></div>
       <div class="hint" id="secretStatus"></div>
+      <h3>مفتاح تطبيق فيسبوك (Facebook App Secret)</h3>
+      <p class="muted" style="margin:0">من Meta for Developers ← CommentBot ← Paramètres de l’app ← Général ← «Clé secrète» ← Afficher. (يختلف عن مفتاح إنستغرام)</p>
+      <div class="row" style="margin-top:10px"><input id="fbSecret" type="password" class="ltr" placeholder="الصق مفتاح فيسبوك هنا" style="flex:1" autocomplete="off"><button class="btn" id="saveFbSecret">حفظ</button></div>
+      <div class="hint" id="fbSecretStatus"></div>
     </div>
     <div class="card"><table><thead><tr><th>البريد</th><th>الاسم</th><th>الخطة</th><th>تنتهي في</th><th></th></tr></thead><tbody id="adminRows"></tbody></table></div></section>
   <footer><a href="privacy.html">سياسة الخصوصية</a> · <a href="terms.html">الشروط</a></footer>
@@ -140,6 +145,8 @@ async function call(fn, body) {
   const q = new URLSearchParams(location.search);
   if (q.get("connected")) toast("تم ربط حساب إنستغرام ✅");
   if (q.get("ig_error")) toast(ERR[q.get("ig_error")] || "تعذر الربط");
+  if (q.get("fb_connected")) toast(`تم ربط ${q.get("fb_connected")} صفحة فيسبوك ✅`);
+  if (q.get("fb_error")) toast({ denied: "ألغيت ربط فيسبوك.", no_pages: "لا توجد صفحات فيسبوك تديرها بهذا الحساب.", exchange: "فشل ربط فيسبوك — تأكد من حفظ مفتاح تطبيق فيسبوك في الإدارة." }[q.get("fb_error")] || "تعذر ربط فيسبوك");
   if (q.size) history.replaceState(null, "", "app.html");
   $("who").textContent = session.user.email;
   await loadAll();
@@ -153,8 +160,9 @@ async function loadAll() {
   $("adminTab").style.display = profile?.is_admin ? "" : "none";
 
   ({ data: accounts } = await sb.from("dm_accounts").select("*").neq("status", "disconnected").order("connected_at"));
-  account = accounts?.[0] || null;
+  account = (accounts || []).find((a) => a.platform !== "facebook") || null;
   renderAccount();
+  renderPages();
 
   const { data: usage } = await sb.from("dm_usage").select("*");
   const used = (usage || []).reduce((s, u) => s + (u.contacts_this_month || 0), 0);
@@ -182,6 +190,14 @@ function renderAccount() {
     if (!confirm("فصل الحساب يوقف كل الأتمتات. هل أنت متأكد؟")) return;
     await call("ig-api", { action: "disconnect", account_id: account.id }); toast("تم الفصل"); loadAll();
   };
+}
+
+function renderPages() {
+  const pages = (accounts || []).filter((a) => a.platform === "facebook");
+  $("fbBox").innerHTML = (pages.map((p) => `<div class="row">${p.profile_picture_url ? `<img src="${esc(p.profile_picture_url)}" style="width:28px;height:28px;border-radius:50%">` : "📘"} <b>${esc(p.username)}</b> <span class="pill ok">متصلة</span></div>`).join("")
+    || '<div class="hint">نفس الكلمات تعمل على تعليقات صفحتك، ويصل الرابط في Messenger.</div>') +
+    `<button class="btn ghost small" id="fbConnect" style="margin-top:6px">${pages.length ? "إعادة ربط / إضافة صفحة" : "ربط صفحة فيسبوك"}</button>`;
+  $("fbConnect").onclick = async () => { const r = await call("fb-oauth"); if (r.url) location.href = r.url; else toast("تعذر بدء ربط فيسبوك"); };
 }
 
 async function connect() {
@@ -286,7 +302,16 @@ async function loadSecretStatus() {
   const { data } = await sb.rpc("dm_setting_status");
   const row = (data || []).find((r) => r.key === "ig_app_secret");
   $("secretStatus").textContent = row ? "✅ المفتاح محفوظ (" + fmt(row.updated_at) + ")" : "⚠️ لم يُحفظ المفتاح بعد — الربط مع إنستغرام لن يعمل قبل حفظه.";
+  const fbRow = (data || []).find((r) => r.key === "fb_app_secret");
+  $("fbSecretStatus").textContent = fbRow ? "✅ مفتاح فيسبوك محفوظ (" + fmt(fbRow.updated_at) + ")" : "⚠️ لم يُحفظ مفتاح فيسبوك — ربط صفحة فيسبوك لن يعمل قبل حفظه.";
 }
+$("saveFbSecret").onclick = async () => {
+  const v = $("fbSecret").value.trim();
+  if (!/^[0-9a-f]{32}$/i.test(v)) { toast("المفتاح يتكون عادة من 32 حرفًا ورقمًا — تأكد أنك نسخته كاملًا"); return; }
+  const { error } = await sb.rpc("dm_set_setting", { k: "fb_app_secret", v });
+  $("fbSecret").value = "";
+  toast(error ? "خطأ: " + error.message : "تم حفظ مفتاح فيسبوك ✅"); loadSecretStatus();
+};
 $("saveSecret").onclick = async () => {
   const v = $("appSecret").value.trim();
   if (!/^[0-9a-f]{32}$/i.test(v)) { toast("المفتاح يتكون عادة من 32 حرفًا ورقمًا — تأكد أنك نسخته كاملًا"); return; }
