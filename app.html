@@ -32,7 +32,14 @@
   </section>
   <section id="t-contacts" style="display:none"><div class="card"><table><thead><tr><th>المستخدم</th><th>يتابعك؟</th><th>أول تفاعل</th><th>آخر تفاعل</th></tr></thead><tbody id="contactRows"></tbody></table></div></section>
   <section id="t-activity" style="display:none"><div class="card"><table><thead><tr><th>الوقت</th><th>الحدث</th><th>الأتمتة</th><th>التفاصيل</th></tr></thead><tbody id="eventRows"></tbody></table></div></section>
-  <section id="t-admin" style="display:none"><div class="card"><table><thead><tr><th>البريد</th><th>الاسم</th><th>الخطة</th><th>تنتهي في</th><th></th></tr></thead><tbody id="adminRows"></tbody></table></div></section>
+  <section id="t-admin" style="display:none">
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-top:0">مفتاح تطبيق إنستغرام (Instagram App Secret)</h3>
+      <p class="muted" style="margin:0">من Meta for Developers ← CommentBot ← Cas d’utilisation ← API Instagram ← «Configuration de l’API avec la connexion Instagram» ← «Clé secrète Instagram» ← Afficher، ثم انسخه هنا.</p>
+      <div class="row" style="margin-top:10px"><input id="appSecret" type="password" class="ltr" placeholder="الصق المفتاح هنا" style="flex:1" autocomplete="off"><button class="btn" id="saveSecret">حفظ</button></div>
+      <div class="hint" id="secretStatus"></div>
+    </div>
+    <div class="card"><table><thead><tr><th>البريد</th><th>الاسم</th><th>الخطة</th><th>تنتهي في</th><th></th></tr></thead><tbody id="adminRows"></tbody></table></div></section>
   <footer><a href="privacy.html">سياسة الخصوصية</a> · <a href="terms.html">الشروط</a></footer>
 </div>
 
@@ -202,7 +209,21 @@ async function loadActivity() {
   $("eventRows").innerHTML = (data || []).map((e) => `<tr><td>${fmt(e.created_at)}</td><td>${KIND[e.kind] || e.kind}</td><td>${esc(names[e.automation_id] || "")}</td><td class="muted">${esc(e.detail || "")}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">لا نشاط بعد</td></tr>`;
 }
 
+async function loadSecretStatus() {
+  const { data } = await sb.rpc("dm_setting_status");
+  const row = (data || []).find((r) => r.key === "ig_app_secret");
+  $("secretStatus").textContent = row ? "✅ المفتاح محفوظ (" + fmt(row.updated_at) + ")" : "⚠️ لم يُحفظ المفتاح بعد — الربط مع إنستغرام لن يعمل قبل حفظه.";
+}
+$("saveSecret").onclick = async () => {
+  const v = $("appSecret").value.trim();
+  if (!/^[0-9a-f]{32}$/i.test(v)) { toast("المفتاح يتكون عادة من 32 حرفًا ورقمًا — تأكد أنك نسخته كاملًا"); return; }
+  const { error } = await sb.rpc("dm_set_setting", { k: "ig_app_secret", v });
+  $("appSecret").value = "";
+  toast(error ? "خطأ: " + error.message : "تم حفظ المفتاح ✅"); loadSecretStatus();
+};
+
 async function loadAdmin() {
+  loadSecretStatus();
   const [{ data: profs }, { data: plans }] = await Promise.all([sb.from("dm_profiles").select("*").order("created_at", { ascending: false }), sb.from("dm_plans").select("*").order("price_dzd")]);
   $("adminRows").innerHTML = (profs || []).map((p) => `<tr data-u="${p.user_id}"><td class="ltr">${esc(p.email)}</td><td>${esc(p.full_name)}</td>
     <td><select class="pp">${plans.map((x) => `<option value="${x.id}" ${x.id === p.plan ? "selected" : ""}>${x.name}</option>`).join("")}</select></td>
