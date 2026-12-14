@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berrah Tube — أدوات يوتيوب</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .kw { display:flex; justify-content:space-between; gap:8px; padding:7px 10px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .kw:hover { background: var(--panel2); }
+  .gauge { font-size:30px; font-weight:900; }
+  .vid { display:grid; grid-template-columns: 120px 1fr; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .vid img { width:120px; border-radius:8px; }
+  .chip { display:inline-block; background:var(--panel2); border:1px solid var(--line); border-radius:99px; padding:2px 10px; margin:3px; font-size:13px; cursor:pointer; }
+  .out { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:12px; min-height:60px; }
+  .good { color: var(--ok); } .mid { color: var(--warn); } .bad { color: var(--bad); }
+  #login { max-width: 420px; margin: 60px auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo">▶ <span>Berrah Tube</span></div>
+    <div class="row"><span class="muted ltr" id="who"></span><a class="btn ghost small" href="app.html">Berrah DM</a><button class="btn ghost small" id="logout" style="display:none">خروج</button></div>
+  </header>
+
+  <div id="login" class="card" style="display:none">
+    <h3 style="margin-top:0">تسجيل الدخول</h3>
+    <label>البريد الإلكتروني</label><input id="em" type="email" class="ltr">
+    <label>كلمة المرور</label><input id="pw" type="password" class="ltr">
+    <div class="row" style="margin-top:12px"><button class="btn" id="doLogin">دخول</button><span class="hint" id="loginMsg"></span></div>
+  </div>
+
+  <div id="main" style="display:none">
+    <div class="card" id="keysCard" style="display:none;margin-bottom:14px">
+      <h3 style="margin-top:0">المفاتيح</h3>
+      <div class="hint" id="keyStatus"></div>
+      <div class="row" style="margin-top:8px"><input id="ytKey" type="password" class="ltr" placeholder="YouTube Data API key" style="flex:1" autocomplete="off"><button class="btn" data-save="yt_api_key" data-in="ytKey">حفظ</button></div>
+      <div class="row" style="margin-top:8px"><input id="gmKey" type="password" class="ltr" placeholder="Gemini API key" style="flex:1" autocomplete="off"><button class="btn" data-save="gemini_api_key" data-in="gmKey">حفظ</button></div>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button class="on" data-t="kw">🔎 الكلمات المفتاحية</button>
+      <button data-t="ch">📊 تحليل القناة</button>
+      <button data-t="ai">✍️ العناوين والأوصاف</button>
+    </div>
+
+    <section id="t-kw">
+      <div class="row"><input id="kwIn" placeholder="مثال: المتابعة الزمنية" style="flex:1"><button class="btn" id="kwGo">ابحث</button></div>
+      <div class="grid g2" style="margin-top:14px">
+        <div class="card"><h3 style="margin-top:0">ما يبحث عنه الناس في يوتيوب</h3><div class="hint">مرتّبة حسب الظهور في اقتراحات البحث. اضغط على أي عبارة لتقييمها.</div><div id="kwList"></div></div>
+        <div class="card"><h3 style="margin-top:0">تقييم الكلمة</h3><div id="kwScore" class="muted">اختر كلمة من القائمة.</div></div>
+      </div>
+    </section>
+
+    <section id="t-ch" style="display:none">
+      <div class="row"><input id="chIn" class="ltr" placeholder="@berrah_phys أو رابط القناة" style="flex:1"><button class="btn" id="chGo">حلّل</button></div>
+      <div id="chOut" style="margin-top:14px"></div>
+    </section>
+
+    <section id="t-ai" style="display:none">
+      <div class="row"><input id="aiIn" placeholder="موضوع الفيديو، مثال: شرح المتابعة الزمنية بقياس الناقلية" style="flex:1"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" data-ai="titles">عناوين</button>
+        <button class="btn" data-ai="description">وصف</button>
+        <button class="btn" data-ai="tags">وسوم</button>
+        <button class="btn" data-ai="ideas">أفكار فيديوهات</button>
+        <button class="btn" data-ai="script">سكريبت Short</button>
+      </div>
+      <div class="out" id="aiOut" style="margin-top:14px"></div>
+    </section>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const C = window.BERRAH_DM;
+const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString("fr-FR");
+const ERR = { no_yt_key: "أضف مفتاح YouTube في الأعلى أولًا.", no_gemini_key: "أضف مفتاح Gemini في الأعلى أولًا.", channel_not_found: "لم أجد القناة.", not_allowed: "هذه الأداة للمدير فقط حاليًا." };
+
+async function call(body) {
+  const { data, error } = await sb.functions.invoke("yt", { body });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error || msg; } catch {}
+    throw new Error(ERR[msg] || msg);
+  }
+  return data;
+}
+
+async function start() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { $("login").style.display = "block"; return; }
+  $("who").textContent = data.session.user.email;
+  $("logout").style.display = "";
+  $("main").style.display = "block";
+  try {
+    const s = await call({ action: "status" });
+    if (!s.yt || !s.gemini) $("keysCard").style.display = "block";
+    $("keyStatus").textContent = `YouTube: ${s.yt ? "✅ محفوظ" : "❌ غير موجود"} — Gemini: ${s.gemini ? "✅ محفوظ" : "❌ غير موجود"}`;
+  } catch (e) { $("main").innerHTML = `<div class="card bad">${esc(e.message)}</div>`; }
+}
+
+$("doLogin").onclick = async () => {
+  const { error } = await sb.auth.signInWithPassword({ email: $("em").value.trim(), password: $("pw").value });
+  if (error) $("loginMsg").textContent = "خطأ في البريد أو كلمة المرور"; else location.reload();
+};
+$("logout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+document.querySelectorAll("[data-save]").forEach((b) => b.onclick = async () => {
+  const v = $(b.dataset.in).value.trim(); if (!v) return;
+  const { error } = await sb.rpc("dm_set_setting", { k: b.dataset.save, v });
+  $(b.dataset.in).value = "";
+  if (error) alert(error.message); else start();
+});
+
+$("tabs").onclick = (e) => {
+  const t = e.target.dataset.t; if (!t) return;
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  ["kw", "ch", "ai"].forEach((x) => $("t-" + x).style.display = x === t ? "" : "none");
+};
+
+// ---------- keywords ----------
+$("kwGo").onclick = async () => {
+  const q = $("kwIn").value.trim(); if (!q) return;
+  $("kwList").innerHTML = '<div class="muted">جارٍ البحث…</div>';
+  try {
+    const { items } = await call({ action: "keywords", q });
+    const max = items[0]?.s || 1;
+    $("kwList").innerHTML = items.length ? items.map((k) =>
+      `<div class="kw" data-q="${esc(k.q)}"><span>${esc(k.q)}</span><span class="bar" style="width:80px;align-self:center"><i style="width:${Math.round(k.s / max * 100)}%"></i></span></div>`).join("")
+      : '<div class="muted">لا توجد اقتراحات.</div>';
+  } catch (e) { $("kwList").innerHTML = `<div class="bad">${esc(e.message)}</div>`; }
+};
+$("kwIn").onkeydown = (e) => { if (e.key === "Enter") $("kwGo").click(); };
+$("kwList").onclick = async (e) => {
+  const q = e.target.closest(".kw")?.dataset.q; if (!q) return;
+  $("kwScore").innerHTML = '<div class="muted">جارٍ التقييم…</div>';
+  try {
+    const r = await call({ action: "keyword", q });
+    const cls = (v, inv) => (inv ? v < 40 : v >= 60) ? "good" : (inv ? v < 70 : v >= 35) ? "mid" : "bad";
+    $("kwScore").innerHTML = `
+      <div class="muted" style="margin-bottom:6px">«${esc(r.q)}»</div>
+      <div class="grid g3">
+        <div><div class="muted">التقييم العام</div><div class="gauge ${cls(r.overall)}">${r.overall}</div></div>
+        <div><div class="muted">الطلب</div><div class="gauge ${cls(r.demand)}">${r.demand}</div></div>
+        <div><div class="muted">المنافسة</div><div class="gauge ${cls(r.competition, true)}">${r.competition}</div></div>
+      </div>
+      <div class="hint">أرقام تقديرية من 0 إلى 100. متوسط مشاهدات أول النتائج: ${fmt(r.median)}</div>
+      <h4>أول النتائج في يوتيوب</h4>
+      <table><thead><tr><th>العنوان</th><th>المشاهدات</th><th>يوميًا</th></tr></thead><tbody>
+      ${r.videos.map((v) => `<tr><td><a target="_blank" href="https://youtu.be/${v.id}">${esc(v.title)}</a><div class="hint">${esc(v.channel)}</div></td><td>${fmt(v.views)}</td><td>${fmt(v.perDay)}</td></tr>`).join("")}
+      </tbody></table>`;
+  } catch (e) { $("kwScore").innerHTML = `<div class="bad">${esc(e.message)}</div>`; }
+};
+
+// ---------- channel ----------
+$("chGo").onclick = async () => {
+  const c = $("chIn").value.trim(); if (!c) return;
+  $("chOut").innerHTML = '<div class="muted">جارٍ التحليل…</div>';
+  try {
+    const r = await call({ action: "channel", channel: c });
+    const vids = r.videos;
+    const best = [...vids].sort((a, b) => b.perDay - a.perDay).slice(0, 10);
+    const shorts = vids.filter((v) => v.short), longs = vids.filter((v) => !v.short);
+    const avg = (a) => a.length ? Math.round(a.reduce((s, v) => s + v.views, 0) / a.length) : 0;
+    const tagCount = {};
+    best.forEach((v) => v.tags.forEach((t) => tagCount[t] = (tagCount[t] || 0) + 1));
+    const topTags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).slice(0, 20);
+    $("chOut").innerHTML = `
+      <div class="grid g3">
+        <div class="card"><div class="muted">${esc(r.title)} <span class="ltr">${esc(r.handle || "")}</span></div><div class="stat">${fmt(r.subs)}</div><div class="hint">مشترك</div></div>
+        <div class="card"><div class="muted">مجموع المشاهدات</div><div class="stat">${fmt(r.views)}</div><div class="hint">${fmt(r.count)} فيديو</div></div>
+        <div class="card"><div class="muted">متوسط مشاهدات آخر ${vids.length} فيديو</div><div class="stat">${fmt(r.avgViews)}</div><div class="hint">Shorts: ${fmt(avg(shorts))} — طويلة: ${fmt(avg(longs))}</div></div>
+      </div>
+      <div class="grid g2" style="margin-top:14px">
+        <div class="card"><h3 style="margin-top:0">الأفضل أداءً (مشاهدات يوميًا)</h3>
+          ${best.map((v) => `<div class="vid"><img src="${esc(v.thumb)}" alt=""><div><a target="_blank" href="https://youtu.be/${v.id}">${esc(v.title)}</a>
+          <div class="hint">${fmt(v.views)} مشاهدة • ${fmt(v.perDay)}/يوم • تفاعل ${v.engagement}% • ${v.short ? "Short" : "طويل"}</div></div></div>`).join("")}
+        </div>
+        <div class="card"><h3 style="margin-top:0">وسوم أفضل الفيديوهات</h3>
+          ${topTags.length ? topTags.map(([t, n]) => `<span class="chip">${esc(t)} (${n})</span>`).join("") : '<div class="muted">لا توجد وسوم.</div>'}
+          <h3>آخر الفيديوهات</h3>
+          <table><thead><tr><th>العنوان</th><th>المشاهدات</th><th>منذ</th></tr></thead><tbody>
+          ${vids.slice(0, 15).map((v) => `<tr><td>${esc(v.title)}</td><td>${fmt(v.views)}</td><td>${v.days} ي</td></tr>`).join("")}
+          </tbody></table>
+        </div>
+      </div>`;
+  } catch (e) { $("chOut").innerHTML = `<div class="card bad">${esc(e.message)}</div>`; }
+};
+
+// ---------- AI ----------
+document.querySelectorAll("[data-ai]").forEach((b) => b.onclick = async () => {
+  const input = $("aiIn").value.trim(); if (!input) return;
+  $("aiOut").textContent = "جارٍ الكتابة…";
+  try {
+    const r = await call({ action: "ai", task: b.dataset.ai, input });
+    if (r.titles) $("aiOut").textContent = r.titles.map((t, i) => `${i + 1}. ${t}`).join("\n");
+    else if (r.description) $("aiOut").textContent = r.description;
+    else if (r.tags) $("aiOut").textContent = r.tags.join(", ");
+    else if (r.ideas) $("aiOut").textContent = r.ideas.map((x, i) => `${i + 1}. ${x.title}\n   ${x.why}`).join("\n\n");
+    else if (r.script) $("aiOut").textContent = r.script;
+    else $("aiOut").textContent = r.raw || JSON.stringify(r, null, 2);
+  } catch (e) { $("aiOut").textContent = e.message; }
+});
+
+start();
+</script>
+</body>
+</html>
