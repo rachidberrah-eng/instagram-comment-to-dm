@@ -52,19 +52,30 @@ function safeEqual(a: string, b: string) {
   return r === 0;
 }
 
+let cachedSecret = "";
+/** Instagram app secret: from the IG_APP_SECRET env var, or saved by the admin in dm_settings. */
+export async function appSecret(db: SupabaseClient): Promise<string> {
+  if (APP_SECRET) return APP_SECRET;
+  if (cachedSecret) return cachedSecret;
+  const { data } = await db.from("dm_settings").select("value").eq("key", "ig_app_secret").maybeSingle();
+  cachedSecret = data?.value ?? "";
+  return cachedSecret;
+}
+
 /** Verifies Meta's X-Hub-Signature-256 header against the raw body. */
-export async function verifySignature(raw: Uint8Array<ArrayBuffer>, header: string | null) {
-  if (!APP_SECRET || !header?.startsWith("sha256=")) return false;
-  return safeEqual(header.slice(7), await hmacHex(APP_SECRET, raw));
+export async function verifySignature(raw: Uint8Array<ArrayBuffer>, header: string | null, secret: string) {
+  if (!secret || !header?.startsWith("sha256=")) return false;
+  return safeEqual(header.slice(7), await hmacHex(secret, raw));
 }
 
 /** Parses a Meta signed_request (data deletion / deauthorize callbacks). */
-export async function parseSignedRequest(sr: string): Promise<Record<string, unknown> | null> {
+export async function parseSignedRequest(sr: string, secret: string): Promise<Record<string, unknown> | null> {
+  if (!secret) return null;
   const [sigB64, payloadB64] = sr.split(".");
   if (!sigB64 || !payloadB64) return null;
   const b64 = (s: string) => s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4);
   const sig = [...atob(b64(sigB64))].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
-  if (!safeEqual(sig, await hmacHex(APP_SECRET, enc.encode(payloadB64)))) return null;
+  if (!safeEqual(sig, await hmacHex(secret, enc.encode(payloadB64)))) return null;
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64(payloadB64)), (c) => c.charCodeAt(0))));
 }
 

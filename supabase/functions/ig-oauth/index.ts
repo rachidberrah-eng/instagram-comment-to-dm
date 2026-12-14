@@ -2,7 +2,7 @@
 // POST (dashboard, user JWT)  -> returns the authorize URL
 // GET  ?code&state (Instagram) -> exchanges the code, stores a long-lived token, subscribes webhooks
 // Deploy with verify_jwt = false (the GET comes from Instagram); POST checks the user token itself.
-import { admin, APP_ID, APP_SECRET, APP_URL, asUser, cors, FUNCTIONS_URL, GRAPH, json, randomToken } from "../_shared/ig.ts";
+import { admin, APP_ID, APP_URL, appSecret, asUser, cors, FUNCTIONS_URL, GRAPH, json, randomToken } from "../_shared/ig.ts";
 
 const REDIRECT = `${FUNCTIONS_URL}/ig-oauth`;
 const SCOPES = ["instagram_business_basic", "instagram_business_manage_messages", "instagram_business_manage_comments"].join(",");
@@ -48,6 +48,8 @@ Deno.serve(async (req) => {
   if (!st || Date.now() - new Date(st.created_at).getTime() > 3600e3) return back("ig_error=state");
 
   try {
+    const APP_SECRET = await appSecret(db);
+    if (!APP_SECRET) throw new Error("app secret not configured");
     // short-lived token
     const form = new URLSearchParams({ client_id: APP_ID, client_secret: APP_SECRET, grant_type: "authorization_code", redirect_uri: REDIRECT, code: code.replace(/#_$/, "") });
     const r1 = await fetch("https://api.instagram.com/oauth/access_token", { method: "POST", body: form });

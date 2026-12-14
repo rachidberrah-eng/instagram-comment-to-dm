@@ -72,18 +72,21 @@ $("authForm").onsubmit = async (e) => {
   e.preventDefault(); $("go").disabled = true; $("msg").textContent = "…";
   const email = $("email").value.trim(), password = $("pass").value;
   const r = mode === "signup"
-    ? await sb.auth.signUp({ email, password, options: { data: { full_name: $("name").value.trim() }, emailRedirectTo: location.origin + "/app.html" } })
+    ? await sb.auth.signUp({ email, password, options: { data: { full_name: $("name").value.trim() }, emailRedirectTo: new URL("app.html", location.href).href } })
     : await sb.auth.signInWithPassword({ email, password });
   $("go").disabled = false;
   if (r.error) { $("msg").textContent = "خطأ: " + r.error.message; return; }
-  if (r.data.session) location.href = "app.html";
-  else $("msg").textContent = "أرسلنا رسالة تأكيد إلى بريدك. افتحها ثم سجّل الدخول.";
+  if (r.data.session) { location.href = "app.html"; return; }
+  // accounts are confirmed on creation: sign straight in
+  const s2 = await sb.auth.signInWithPassword({ email, password });
+  if (s2.data?.session) location.href = "app.html";
+  else $("msg").textContent = "تم إنشاء الحساب. افتح رسالة التأكيد في بريدك ثم سجّل الدخول.";
 };
 
 $("forgot").onclick = async (e) => {
   e.preventDefault();
   const email = $("email").value.trim(); if (!email) { $("msg").textContent = "اكتب بريدك أولًا."; return; }
-  await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/app.html#reset" });
+  await sb.auth.resetPasswordForEmail(email, { redirectTo: new URL("app.html#reset", location.href).href });
   $("msg").textContent = "أرسلنا رابط إعادة تعيين كلمة السر إلى بريدك.";
 };
 

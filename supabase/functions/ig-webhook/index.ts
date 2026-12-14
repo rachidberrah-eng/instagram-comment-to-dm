@@ -1,7 +1,7 @@
 // Berrah DM — Instagram webhook (comments, messages, postbacks)
 // Deploy with verify_jwt = false: Meta calls it directly; requests are authenticated by X-Hub-Signature-256.
 import { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { admin, buttonMessage, graph, matches, sendMessage, tokenFor, verifySignature, VERIFY_TOKEN } from "../_shared/ig.ts";
+import { admin, appSecret, buttonMessage, graph, matches, sendMessage, tokenFor, verifySignature, VERIFY_TOKEN } from "../_shared/ig.ts";
 
 type Account = { id: string; owner: string; ig_user_id: string; status: string };
 type Automation = Record<string, any>;
@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
 
   // 2) Authenticate the payload
   const raw = new Uint8Array(await req.arrayBuffer());
-  if (!(await verifySignature(raw, req.headers.get("x-hub-signature-256")))) {
+  if (!(await verifySignature(raw, req.headers.get("x-hub-signature-256"), await appSecret(admin())))) {
     return new Response("bad signature", { status: 401 });
   }
 
