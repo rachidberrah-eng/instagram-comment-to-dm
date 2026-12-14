@@ -198,7 +198,9 @@ document.querySelectorAll("[data-ai]").forEach((b) => b.onclick = async () => {
   const input = $("aiIn").value.trim(); if (!input) return;
   $("aiOut").textContent = "جارٍ الكتابة…";
   try {
-    const r = await call({ action: "ai", task: b.dataset.ai, input });
+    let r;
+    try { r = await call({ action: "ai", task: b.dataset.ai, input }); }
+    catch (e) { if (!/demand|overloaded|unavailable/i.test(e.message)) throw e; await new Promise((ok) => setTimeout(ok, 2500)); r = await call({ action: "ai", task: b.dataset.ai, input }); }
     if (r.titles) $("aiOut").textContent = r.titles.map((t, i) => `${i + 1}. ${t}`).join("\n");
     else if (r.description) $("aiOut").textContent = r.description;
     else if (r.tags) $("aiOut").textContent = r.tags.join(", ");
