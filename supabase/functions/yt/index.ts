@@ -64,7 +64,7 @@ async function keywordIdeas(seed: string) {
 
 // ---------- keyword competition (uses search = 100 quota units) ----------
 async function keywordCheck(q: string) {
-  return await cached(`kc:${q}`, 24, async () => {
+  return await cached(`kc2:${q}`, 24, async () => {
     const s = await yt("search", { part: "snippet", q, type: "video", maxResults: "15", regionCode: "DZ", relevanceLanguage: "ar" });
     const ids = s.items.map((i: any) => i.id.videoId).join(",");
     const v = ids ? await yt("videos", { part: "statistics,snippet", id: ids }) : { items: [] };
@@ -85,7 +85,7 @@ async function keywordCheck(q: string) {
     // Rough 0–100 scores. Demand: autocomplete presence + median views. Competition: exact-title share + median views.
     const demand = Math.min(100, Math.round(sug.length * 5 + Math.log10(median + 1) * 12));
     const competition = Math.min(100, Math.round(exactShare * 60 + Math.log10(median + 1) * 8));
-    const overall = Math.max(0, Math.min(100, Math.round(demand - competition / 2 + 40)));
+    const overall = Math.max(0, Math.min(100, Math.round(demand * 0.6 + (100 - competition) * 0.4)));
     return { q, demand, competition, overall, median, videos: vids };
   });
 }
@@ -138,6 +138,100 @@ async function channel(input: string) {
   });
 }
 
+
+// ---------- competitor radar ----------
+async function resolveChannel(input: string) {
+  const s = input.trim();
+  const m = s.match(/(UC[\w-]{22})/);
+  const h = s.match(/@([^\s/?#]+)/);
+  const params: Record<string, string> = { part: "snippet,statistics,contentDetails" };
+  if (m) params.id = m[1];
+  else params.forHandle = h ? `@${decodeURIComponent(h[1])}` : (s.startsWith("@") ? s : `@${s}`);
+  const c = await yt("channels", params);
+  const ch = c.items?.[0];
+  if (!ch) throw new Error("channel_not_found");
+  return ch;
+}
+
+function median(a: number[]) {
+  if (!a.length) return 0;
+  const s = [...a].sort((x, y) => x - y);
+  return s[Math.floor(s.length / 2)];
+}
+
+async function scanChannel(channelId: string) {
+  const uploads = "UU" + channelId.slice(2);
+  const p = await yt("playlistItems", { part: "contentDetails", playlistId: uploads, maxResults: "50" });
+  const ids = p.items.map((x: any) => x.contentDetails.videoId);
+  if (!ids.length) return 0;
+  const v = await yt("videos", { part: "snippet,statistics,contentDetails", id: ids.join(",") });
+  const now = Date.now();
+  const rows = v.items.map((x: any) => {
+    const dur = x.contentDetails.duration as string;
+    const sec = (+(dur.match(/(\d+)H/)?.[1] ?? 0)) * 3600 + (+(dur.match(/(\d+)M/)?.[1] ?? 0)) * 60 + (+(dur.match(/(\d+)S/)?.[1] ?? 0));
+    return {
+      video_id: x.id, channel_id: channelId, title: x.snippet.title, thumb: x.snippet.thumbnails?.medium?.url,
+      published_at: x.snippet.publishedAt, seconds: sec,
+      views: +x.statistics.viewCount || 0, likes: +x.statistics.likeCount || 0, comments: +x.statistics.commentCount || 0,
+      days: Math.max(1, (now - new Date(x.snippet.publishedAt).getTime()) / 864e5),
+    };
+  });
+  // Baseline: median views of this channel's videos that are at least a week old.
+  const base = median(rows.filter((r: any) => r.days >= 7).map((r: any) => r.views)) || median(rows.map((r: any) => r.views)) || 1;
+  const out = rows.map(({ days, ...r }: any) => {
+    // Young videos are compared against the share of the baseline they could have reached so far.
+    const expected = base * Math.min(1, days / 14);
+    return { ...r, outlier: +(r.views / Math.max(1, expected)).toFixed(2), updated_at: new Date().toISOString() };
+  });
+  await db.from("yt_videos").upsert(out);
+  await db.from("yt_competitors").update({ median_views: base, checked_at: new Date().toISOString() }).eq("channel_id", channelId);
+  return out.length;
+}
+
+async function compAdd(input: string) {
+  const ch = await resolveChannel(input);
+  await db.from("yt_competitors").upsert({
+    channel_id: ch.id, title: ch.snippet.title, handle: ch.snippet.customUrl, thumb: ch.snippet.thumbnails?.default?.url,
+    subs: +ch.statistics.subscriberCount || 0,
+  });
+  await scanChannel(ch.id);
+  return { ok: true, title: ch.snippet.title };
+}
+
+async function compList() {
+  const { data } = await db.from("yt_competitors").select("*").order("subs", { ascending: false });
+  return data ?? [];
+}
+
+async function radarRefresh(force = false) {
+  const list = await compList();
+  const stale = list.filter((c: any) => force || !c.checked_at || Date.now() - new Date(c.checked_at).getTime() > 12 * 3600e3);
+  for (const c of stale.slice(0, 15)) {
+    try { await scanChannel(c.channel_id); } catch (_) { /* skip one bad channel */ }
+  }
+  return { refreshed: Math.min(stale.length, 15) };
+}
+
+async function radar(days = 90, min = 2) {
+  const since = new Date(Date.now() - days * 864e5).toISOString();
+  const { data: vids } = await db.from("yt_videos").select("*").gte("published_at", since).gte("outlier", min)
+    .order("outlier", { ascending: false }).limit(60);
+  const comps = Object.fromEntries((await compList()).map((c: any) => [c.channel_id, c]));
+  return (vids ?? []).map((v: any) => ({ ...v, channel: comps[v.channel_id]?.title, subs: comps[v.channel_id]?.subs }));
+}
+
+async function discover(q: string) {
+  const s = await yt("search", { part: "snippet", q: q || "فيزياء بكالوريا", type: "channel", maxResults: "20", regionCode: "DZ", relevanceLanguage: "ar" });
+  const ids = s.items.map((i: any) => i.snippet.channelId).filter(Boolean);
+  if (!ids.length) return [];
+  const c = await yt("channels", { part: "snippet,statistics", id: ids.join(",") });
+  const have = new Set((await compList()).map((x: any) => x.channel_id));
+  return c.items.filter((x: any) => !have.has(x.id)).map((x: any) => ({
+    id: x.id, title: x.snippet.title, handle: x.snippet.customUrl, thumb: x.snippet.thumbnails?.default?.url,
+    subs: +x.statistics.subscriberCount || 0, videos: +x.statistics.videoCount || 0, country: x.snippet.country ?? "",
+  })).sort((a: any, b: any) => b.subs - a.subs);
+}
+
 // ---------- AI (Gemini) ----------
 async function ai(task: string, input: string) {
   const key = await setting("gemini_api_key");
@@ -150,6 +244,7 @@ async function ai(task: string, input: string) {
     description: `اكتب وصف يوتيوب لفيديو موضوعه: «${input}». أول سطرين جذّابان ويحتويان الكلمة المفتاحية، ثم نقاط محتوى الفيديو، ثم دعوة للاشتراك وزيارة https://berrah.app، ثم 5 هاشتاغات. أعد JSON فقط: {"description":"..."}`,
     tags: `اقترح 25 وسمًا (tags) ليوتيوب لفيديو موضوعه: «${input}» بالعربية مع بعض المصطلحات الفرنسية الشائعة في الجزائر. أعد JSON فقط: {"tags":["..."]}`,
     ideas: `اقترح 10 أفكار فيديوهات يوتيوب مطلوبة الآن لتلاميذ الباك حول: «${input}»، مع عنوان وسبب قصير لكل فكرة. أعد JSON فقط: {"ideas":[{"title":"...","why":"..."}]}`,
+    radar: `هذه عناوين فيديوهات نجحت بشكل استثنائي عند قنوات منافسة (العنوان | عدد أضعاف معدّل القناة):\n${input}\nاستخرج منها 10 أفكار فيديو جديدة للأستاذ براح مستوحاة من سبب نجاحها (لا تنسخ العناوين)، لكل فكرة: عنوان مقترح، وسبب نجاح الأصل، ونصيحة تنفيذ قصيرة. أعد JSON فقط: {"ideas":[{"title":"...","why":"...","tip":"..."}]}`,
     script: `اكتب سكريبت فيديو قصير (Short) مدته 30–45 ثانية حول: «${input}»: خطّاف في الجملة الأولى، ثم الشرح خطوة بخطوة، ثم دعوة للتعليق. أعد JSON فقط: {"script":"..."}`,
   };
   const prompt = prompts[task];
@@ -184,6 +279,19 @@ Deno.serve(async (req) => {
         return json(await keywordCheck(String(body.q ?? "").trim()));
       case "channel":
         return json(await channel(String(body.channel ?? "")));
+      case "comp_add":
+        return json(await compAdd(String(body.channel ?? "")));
+      case "comp_list":
+        return json({ items: await compList() });
+      case "comp_remove":
+        await db.from("yt_competitors").delete().eq("channel_id", String(body.id));
+        return json({ ok: true });
+      case "radar_refresh":
+        return json(await radarRefresh(!!body.force));
+      case "radar":
+        return json({ items: await radar(+body.days || 90, +body.min || 2) });
+      case "discover":
+        return json({ items: await discover(String(body.q ?? "")) });
       case "ai":
         return json(await ai(String(body.task), String(body.input ?? "")));
       default:
