@@ -44,6 +44,7 @@
 
     <div class="tabs" id="tabs">
       <button class="on" data-t="radar">📡 رادار المنافسين</button>
+      <button data-t="studio">🎬 الاستوديو</button>
       <button data-t="kw">🔎 الكلمات المفتاحية</button>
       <button data-t="ch">📊 تحليل القناة</button>
       <button data-t="ai">✍️ العناوين والأوصاف</button>
@@ -71,6 +72,31 @@
       </div>
       <div class="out" id="rIdeasOut" style="margin-top:14px;display:none"></div>
       <div class="card" style="margin-top:14px"><h3 style="margin-top:0">الفيديوهات التي تفوّقت على قنواتها</h3><div id="rList" class="muted">أضف قنوات منافسة ثم اضغط «اعرض الأفكار الرابحة».</div></div>
+    </section>
+
+    <section id="t-studio" style="display:none">
+      <div class="grid g2">
+        <div class="card">
+          <h3 style="margin-top:0">تغيير القاعة (الخلفية)</h3>
+          <p class="muted" style="margin:0">يبقى وجهك وصوتك كما هما تمامًا، ونغيّر ما خلفك فقط. المعالجة على بطاقة رسومات Kaggle المجانية.</p>
+          <label>الفيديو (حتى 50 ميغابايت — يُفضّل مقطع قصير)</label>
+          <input type="file" id="stFile" accept="video/*">
+          <label>الخلفية</label>
+          <div class="row"><img src="studio/bg1.jpg" style="width:70px;border-radius:8px;border:2px solid var(--accent)" alt=""><span class="muted">استوديو براح (افتراضي)</span></div>
+          <input id="stBg" class="ltr" placeholder="أو رابط صورة خلفية أخرى https://…" style="margin-top:8px">
+          <label>ضبابية الخلفية: <span id="stBlurV">0</span></label>
+          <input type="range" id="stBlur" min="0" max="12" value="0">
+          <div class="row" style="margin-top:12px"><button class="btn" id="stGo">ابدأ المعالجة</button></div>
+          <div class="hint" id="stMsg"></div>
+          <div class="bar" style="margin-top:8px"><i id="stBar" style="width:0"></i></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">النتيجة</h3>
+          <div id="stOut" class="muted">لا توجد عملية بعد.</div>
+          <h4>آخر العمليات</h4>
+          <div id="stList"></div>
+        </div>
+      </div>
     </section>
 
     <section id="t-kw" style="display:none">
@@ -150,7 +176,7 @@ document.querySelectorAll("[data-save]").forEach((b) => b.onclick = async () => 
 $("tabs").onclick = (e) => {
   const t = e.target.dataset.t; if (!t) return;
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  ["radar", "kw", "ch", "ai"].forEach((x) => $("t-" + x).style.display = x === t ? "" : "none");
+  ["radar", "studio", "kw", "ch", "ai"].forEach((x) => $("t-" + x).style.display = x === t ? "" : "none");
 };
 
 // ---------- keywords ----------
@@ -305,7 +331,62 @@ async function initRadar() {
   } catch (_) {}
 }
 
-start().then(initRadar);
+// ---------- studio ----------
+async function st(body) {
+  const { data, error } = await sb.functions.invoke("studio", { body });
+  if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
+  return data;
+}
+$("stBlur").oninput = () => $("stBlurV").textContent = $("stBlur").value;
+let stTimer = null;
+async function stPoll(job) {
+  clearTimeout(stTimer);
+  try {
+    const r = await st({ action: "status", job });
+    if (r.status === "done") {
+      $("stBar").style.width = "100%";
+      $("stMsg").textContent = "✅ انتهت المعالجة";
+      $("stOut").innerHTML = `<video src="${esc(r.url)}" controls style="width:100%;max-height:420px;border-radius:10px;background:#000"></video>
+        <div class="row" style="margin-top:8px"><a class="btn" href="${esc(r.url)}">⬇️ تحميل الفيديو</a></div>`;
+      stList(); return;
+    }
+    if (r.status === "error") { $("stMsg").innerHTML = `❌ فشلت المعالجة: ${esc(r.error || "")} — <a target="_blank" href="${esc(r.log)}">السجل</a>`; stList(); return; }
+    const label = { queued: "في الطابور على Kaggle…", running: "تعمل الآن على بطاقة الرسومات…" }[r.status] || `الحالة: ${r.status}`;
+    $("stMsg").innerHTML = `${esc(label)} <a target="_blank" href="${esc(r.log)}">(متابعة على Kaggle)</a>`;
+    $("stBar").style.width = r.status === "running" ? "60%" : "30%";
+  } catch (e) { $("stMsg").textContent = e.message; }
+  stTimer = setTimeout(() => stPoll(job), 20000);
+}
+async function stList() {
+  try {
+    const { items } = await st({ action: "list" });
+    const lab = { done: "✅ جاهز", running: "⏳ تعمل", error: "❌ فشل", uploading: "رفع", new: "جديد" };
+    $("stList").innerHTML = items.length ? items.map((j) =>
+      `<div class="row" style="padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${new Date(j.created_at).toLocaleString("fr-FR")}</span><span>${lab[j.status] || j.status}</span>${j.status === "done" || j.status === "running" ? `<button class="btn ghost small" data-job="${j.id}">فتح</button>` : ""}</div>`).join("")
+      : '<div class="muted">لا توجد عمليات.</div>';
+  } catch (_) {}
+}
+$("stList").onclick = (e) => { const j = e.target.dataset.job; if (j) stPoll(j); };
+$("stGo").onclick = async () => {
+  const f = $("stFile").files[0];
+  if (!f) { $("stMsg").textContent = "اختر فيديو أولًا."; return; }
+  if (f.size > 50 * 1024 * 1024) { $("stMsg").textContent = "الفيديو أكبر من 50 ميغابايت. قصّه أو صغّره أولًا."; return; }
+  $("stGo").disabled = true; $("stBar").style.width = "5%";
+  try {
+    $("stMsg").textContent = "جارٍ رفع الفيديو…";
+    const ext = (f.name.split(".").pop() || "mp4").toLowerCase();
+    const u = await st({ action: "upload_url", kind: "bg", ext });
+    const { error } = await sb.storage.from("studio").uploadToSignedUrl(u.path, u.token, f, { contentType: f.type || "video/mp4" });
+    if (error) throw error;
+    $("stBar").style.width = "15%";
+    $("stMsg").textContent = "جارٍ تشغيل Kaggle…";
+    await st({ action: "start", job: u.job, params: { bg: $("stBg").value.trim(), blur: +$("stBlur").value } });
+    stList(); stPoll(u.job);
+  } catch (e) { $("stMsg").textContent = "خطأ: " + e.message; }
+  $("stGo").disabled = false;
+};
+
+start().then(() => { initRadar(); stList(); });
 </script>
 </body>
 </html>
