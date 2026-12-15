@@ -101,3 +101,18 @@ footer { color: var(--muted); font-size: 13px; padding: 30px 0; text-align: cent
 .chips button small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); }
 .chips button.on { border-color: var(--accent); background: #0e2a3a; box-shadow: 0 0 0 2px #22d3ee33; }
 .chips button.on::after { content: " ✓"; color: var(--accent); }
+/* mobile: no horizontal overflow, tables become cards */
+html, body { overflow-x: hidden; }
+.card { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .wrap { padding: 0 10px; }
+  .g2, .g3 { grid-template-columns: 1fr; }
+  table, thead, tbody, tr, td, th { display: block; width: 100%; }
+  thead { display: none; }
+  tr { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; background: var(--panel2); }
+  td { border: 0 !important; padding: 4px 0 !important; text-align: start; }
+  td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; color: var(--muted); }
+  td .btn { width: 100%; margin-top: 6px; }
+  header.top { flex-wrap: wrap; gap: 8px; }
+  nav, .tabs { overflow-x: auto; flex-wrap: nowrap; }
+}
