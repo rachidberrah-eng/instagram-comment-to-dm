@@ -18,6 +18,7 @@
   a.b { display: block; text-align: center; background: #22d3ee; color: #0b1220; font-weight: 900; text-decoration: none; padding: 13px; border-radius: 12px; font-size: 17px; }
   .warn { background: #2a2110; border-color: #6b5320; }
   .warn p { color: #ffe3a3; }
+  .step{display:none}.step.cur{display:block;border-color:#22d3ee}.done{color:#34d399;font-weight:700;margin:6px 0 0}
   .logo { font-weight: 900; color: #e8b54a; letter-spacing: 1px; }
 </style>
 </head>
@@ -25,22 +26,22 @@
 <div class="w">
   <div class="logo">⚛ BERRAH PHYSICS</div>
   <h1>كن من أوائل من يجرّب التطبيق 📱</h1>
-  <p class="sub">3 خطوات فقط على هاتف أندرويد (دقيقتان).</p>
+  <p class="sub">اضغط الزر الأزرق، ثم ارجع إلى هذه الصفحة لتظهر الخطوة التالية.</p>
   <div class="st warn" id="inapp" style="display:none"><h2>📲 خطوة واحدة قبل البدء</h2>
     <p>اضغط الزر لفتح الصفحة في Chrome:</p>
     <a class="b" id="chromeBtn" href="intent://dm.berrah.app/test.html#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a></div>
   <div class="st warn" id="ios" style="display:none"><h2>🍏 هاتفك آيفون</h2>
     <p>التجربة الآن لهواتف أندرويد فقط. شكرًا لك، وأرسل الرابط لصديق عنده أندرويد 🙏</p></div>
 
-  <div class="st"><h2><span class="n">1</span>انضم إلى مجموعة المختبرين</h2>
+  <div class="st step" data-s="1"><h2><span class="n">1</span>انضم إلى مجموعة المختبرين</h2>
     <p>افتح الرابط ثم اضغط <b>«Rejoindre le groupe»</b> أو <b>«Join group»</b>. ادخل بنفس حساب Gmail الموجود في Play Store.</p>
     <a class="b" href="https://groups.google.com/g/berrah-physics-testeurs">الانضمام إلى المجموعة</a></div>
 
-  <div class="st"><h2><span class="n">2</span>وافق على التجربة</h2>
+  <div class="st step" data-s="2"><h2><span class="n">2</span>وافق على التجربة</h2>
     <p>اضغط <b>«Devenir testeur / Become a tester»</b>.</p>
     <a class="b" href="https://play.google.com/apps/testing/app.berrah.twa">أصبح مختبِرًا</a></div>
 
-  <div class="st"><h2><span class="n">3</span>ثبّت التطبيق</h2>
+  <div class="st step" data-s="3"><h2><span class="n">3</span>ثبّت التطبيق</h2>
     <p>اضغط <b>«تثبيت»</b> من Play Store.</p>
     <a class="b" href="https://play.google.com/store/apps/details?id=app.berrah.twa">تثبيت التطبيق</a></div>
 
@@ -54,6 +55,15 @@ else if (inApp && /Android/i.test(ua)) {
   document.getElementById("inapp").style.display = "";
   setTimeout(() => { location.href = document.getElementById("chromeBtn").href; }, 400);
 }
+
+let cur = 1; try { cur = +localStorage.getItem("bt_step") || 1; } catch (e) {}
+function show() { document.querySelectorAll(".step").forEach((x) => x.classList.toggle("cur", +x.dataset.s === cur)); }
+document.querySelectorAll(".step a.b").forEach((a) => a.addEventListener("click", () => {
+  const n = +a.closest(".step").dataset.s; cur = Math.min(n + 1, 3); try { localStorage.setItem("bt_step", cur); } catch (e) {}
+  setTimeout(show, 800);
+}));
+document.querySelectorAll(".step").forEach((x) => { if (+x.dataset.s > 1) x.insertAdjacentHTML("afterbegin", '<div class="done">✅ الخطوة السابقة تمت</div>'); });
+show();
 </script>
 </body>
 </html>
