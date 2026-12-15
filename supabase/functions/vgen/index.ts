@@ -102,6 +102,11 @@ function inputFor(m: any, shot: any, aspect: string, imageUrl: string | null) {
   const prompt = `${shot.prompt}\n${STYLE}`;
   const duration = String(shot.sec);
   if (m.id.startsWith("hailuo")) return imageUrl ? { prompt, image_url: imageUrl, duration, prompt_optimizer: true } : { prompt, duration, prompt_optimizer: true };
+  if (m.id.startsWith("ltx")) {
+    const o: Record<string, unknown> = { prompt, duration: Number(shot.sec), resolution: "1080p", fps: 25, generate_audio: false };
+    if (imageUrl) { o.image_url = imageUrl; o.aspect_ratio = aspect === "1:1" ? "auto" : aspect; } else o.aspect_ratio = aspect === "1:1" ? "16:9" : aspect;
+    return o;
+  }
   // Kling family
   const base: Record<string, unknown> = { prompt, duration, negative_prompt: "blur, distort, low quality, text, subtitles, watermark, extra fingers, deformed hands, face morphing" };
   if (imageUrl) base.image_url = imageUrl; else base.aspect_ratio = aspect;
