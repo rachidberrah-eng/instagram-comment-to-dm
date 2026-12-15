@@ -54,7 +54,7 @@ async function credit(uid: string, amount: number, why: string, ref: string) {
 const shotCost = (m: any, sec: number) => Math.max(1, Math.ceil(Number(m.credits_per_sec) * sec));
 const STYLE = "Cinematic, photorealistic or premium 3D as described, soft golden light, smooth slow camera motion, consistent characters and wardrobe, no text, no subtitles, no watermark.";
 
-async function planShots(idea: string, n: number, durations: number[], aspect: string) {
+async function planShots(idea: string, n: number, durations: number[], aspect: string, hasRef = false) {
   const key = await setting("gemini_api_key");
   if (!key) throw new Error("no_gemini_key");
   const model = (await setting("gemini_model")) || "gemini-3.5-flash-lite";
@@ -66,7 +66,7 @@ Rules:
 - "sec": one of ${JSON.stringify(durations)}.
 - First shot must hook in the first second; last shot ends on a strong moment.
 Aspect ratio: ${aspect}.
-Return JSON only: {"title":"short Arabic title","shots":[{"prompt":"...","line":"...","sec":${durations[0]}}]}`;
+${hasRef ? "The user attached a reference PHOTO. Shot 1 starts from that exact photo: describe only how the people/objects already in it move (keep their faces, clothes and setting exactly as in the photo). The idea may be very short, e.g. \"animate them\": then make natural, realistic, gentle motion (smiling, looking at camera, slight head and hand movement, subtle camera push-in).\n" : ""}Return JSON only: {"title":"short Arabic title","shots":[{"prompt":"...","line":"...","sec":${durations[0]}}]}`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
@@ -87,7 +87,7 @@ Return JSON only: {"title":"short Arabic title","shots":[{"prompt":"...","line":
           prompt: String(s.prompt ?? "").slice(0, 1500),
           line: String(s.line ?? "").slice(0, 120),
           sec: durations.includes(+s.sec) ? +s.sec : durations[0],
-          use_ref: i === 0,
+          use_ref: i === 0 || (hasRef && n === 1),
           status: "draft",
         }));
         if (shots.length) return { title: String(o.title ?? "").slice(0, 80), shots };
@@ -158,11 +158,11 @@ Deno.serve(async (req) => {
         const { data: m } = await db.from("vg_models").select("*").eq("id", String(body.model_id ?? "")).eq("active", true).maybeSingle();
         if (!m) throw new Error("bad_model");
         const idea = String(body.idea ?? "").trim();
-        if (idea.length < 10) throw new Error("idea_too_short");
+        const refs = Array.isArray(body.ref_paths) ? body.ref_paths.filter((x: string) => String(x).startsWith(uid + "/")).slice(0, 3) : [];
+        if (idea.length < (refs.length ? 2 : 10)) throw new Error("idea_too_short");
         const n = Math.min(8, Math.max(1, +body.shots || 4));
         const aspect = ["9:16", "16:9", "1:1"].includes(body.aspect) ? body.aspect : "9:16";
-        const plan = await planShots(idea, n, m.durations, aspect);
-        const refs = Array.isArray(body.ref_paths) ? body.ref_paths.filter((x: string) => String(x).startsWith(uid + "/")).slice(0, 3) : [];
+        const plan = await planShots(idea, n, m.durations, aspect, refs.length > 0);
         const { data: p, error } = await db.from("vg_projects").insert({ user_id: uid, title: plan.title, idea, model_id: m.id, aspect, ref_paths: refs, shots: plan.shots }).select().single();
         if (error) throw error;
         return json({ project: p });
