@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>لوحة التحكم — Berrah DM</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div class="wrap">
@@ -187,13 +187,19 @@
         </div></div>
 
         <div class="step"><div class="sn">2</div><div class="sb">
-          <h4>متى تعمل؟</h4>
-          <label class="row anyrow" style="margin:0"><span class="switch"><input type="checkbox" id="f_any"><span></span></span> <b>مع أي تعليق (بدون كلمة)</b></label>
+          <h4>متى ترسل الرابط؟</h4>
+          <div class="hint" style="margin:0 0 6px">اضغط على اختيار واحد:</div>
+          <div class="chips" id="modeChips">
+            <button type="button" data-m="any">💬 أي تعليق<small>بدون كلمة</small></button>
+            <button type="button" data-m="contains">🔑 تعليق فيه كلمة<small>مثل: «أريد براح»</small></button>
+            <button type="button" data-m="exact">🎯 الكلمة فقط<small>التعليق = الكلمة</small></button>
+          </div>
+          <input type="checkbox" id="f_any" hidden>
+          <select id="f_mode" hidden><option value="contains"></option><option value="exact"></option></select>
           <div id="kwBox">
-            <label>أو الكلمة التي يكتبها المتابع في التعليق</label>
+            <label>اكتب الكلمة</label>
             <input id="f_keywords" placeholder="مثال: براح، رابط">
             <div class="hint">يمكن وضع أكثر من كلمة، افصل بينها بفاصلة.</div>
-            <select id="f_mode" style="margin-top:8px"><option value="contains">التعليق يحتوي الكلمة</option><option value="exact">التعليق هو الكلمة فقط</option><option value="any" hidden>أي تعليق</option></select>
           </div>
           <label class="row" style="font-weight:400"><span class="switch"><input type="checkbox" id="f_dm"><span></span></span> تعمل أيضًا إذا أرسل الكلمة في الخاص</label>
         </div></div>
@@ -839,7 +845,8 @@ function pvComment(kw, reply) {
 }
 const bub = (msg, btn) => `<div class="bubble">${esc(msg || "…")}${btn ? `<span class="b">${esc(btn)}</span>` : ""}</div>`;
 function preview() {
-  readForm(); $("kwBox").style.display = $("f_any").checked ? "none" : ""; $("followBox").style.display = editing.require_follow ? "" : "none";
+  readForm(); $("kwBox").style.display = $("f_any").checked ? "none" : "";
+  const curM = $("f_any").checked ? "any" : $("f_mode").value; document.querySelectorAll("#modeChips button").forEach((x) => x.classList.toggle("on", x.dataset.m === curM)); $("followBox").style.display = editing.require_follow ? "" : "none";
   const kw = editing.match_mode === "any" ? "تعليق" : (editing.keywords[0] || "الكلمة");
   const reply = editing.public_replies[0] || "";
   [["openBtn", 20], ["followBtn", 20], ["linkBtn", 20]].forEach(([k, n]) => { const v = $("f_" + k).value; $("c_" + k).textContent = `(${[...v].length}/${n})`; });
@@ -856,11 +863,12 @@ function preview() {
 }
 document.querySelectorAll("#editor input, #editor textarea, #editor select").forEach((el) => { el.addEventListener("input", preview); el.addEventListener("change", preview); });
 
+document.querySelectorAll("#modeChips button").forEach((x) => x.onclick = () => { $("f_any").checked = x.dataset.m === "any"; if (x.dataset.m !== "any") $("f_mode").value = x.dataset.m; preview(); if (x.dataset.m !== "any") $("f_keywords").focus(); });
 $("newAuto").onclick = () => openEditor(null);
 $("edClose").onclick = () => $("editor").classList.remove("on");
 $("edSave").onclick = async () => {
   readForm();
-  if (editing.match_mode !== "any" && !editing.keywords.length) { $("edMsg").textContent = "اكتب كلمة، أو فعّل «مع أي تعليق» في الخطوة 2."; return; }
+  if (editing.match_mode !== "any" && !editing.keywords.length) { $("edMsg").textContent = "اكتب الكلمة، أو اختر «💬 أي تعليق» في الخطوة 2."; return; }
   if (editing.link_url && !/^https:\/\//.test(editing.link_url)) { $("edMsg").textContent = "الرابط يجب أن يبدأ بـ https://"; return; }
   const row = { ...editing }; delete row.id; delete row.created_at; row.updated_at = new Date().toISOString();
   const { error } = editing.id ? await sb.from("dm_automations").update(row).eq("id", editing.id) : await sb.from("dm_automations").insert(row);
