@@ -189,7 +189,7 @@
         <div class="step"><div class="sn">2</div><div class="sb">
           <h4>الكلمة التي يكتبها المتابع في التعليق</h4>
           <input id="f_keywords" placeholder="مثال: براح، رابط">
-          <div class="hint">يمكن وضع أكثر من كلمة، افصل بينها بفاصلة.</div>
+          <div class="hint">يمكن وضع أكثر من كلمة، افصل بينها بفاصلة. <b>اتركها فارغة لتعمل مع أي تعليق.</b></div>
           <select id="f_mode" style="margin-top:8px"><option value="contains">التعليق يحتوي الكلمة</option><option value="exact">التعليق هو الكلمة فقط</option><option value="any">أي تعليق (بدون كلمة)</option></select>
           <label class="row" style="font-weight:400"><span class="switch"><input type="checkbox" id="f_dm"><span></span></span> تعمل أيضًا إذا أرسل الكلمة في الخاص</label>
         </div></div>
@@ -835,6 +835,7 @@ function pvComment(kw, reply) {
 }
 const bub = (msg, btn) => `<div class="bubble">${esc(msg || "…")}${btn ? `<span class="b">${esc(btn)}</span>` : ""}</div>`;
 function preview() {
+  if (!$("f_keywords").value.trim() && document.activeElement === $("f_keywords")) $("f_mode").value = "any"; else if ($("f_keywords").value.trim() && $("f_mode").value === "any" && document.activeElement === $("f_keywords")) $("f_mode").value = "contains";
   readForm(); $("followBox").style.display = editing.require_follow ? "" : "none";
   const kw = editing.match_mode === "any" ? "تعليق" : (editing.keywords[0] || "الكلمة");
   const reply = editing.public_replies[0] || "";
@@ -856,7 +857,7 @@ $("newAuto").onclick = () => openEditor(null);
 $("edClose").onclick = () => $("editor").classList.remove("on");
 $("edSave").onclick = async () => {
   readForm();
-  if (editing.match_mode !== "any" && !editing.keywords.length) { $("edMsg").textContent = "أضف كلمة مفتاحية واحدة على الأقل."; return; }
+  if (!editing.keywords.length) { editing.match_mode = "any"; $("f_mode").value = "any"; }
   if (editing.link_url && !/^https:\/\//.test(editing.link_url)) { $("edMsg").textContent = "الرابط يجب أن يبدأ بـ https://"; return; }
   const row = { ...editing }; delete row.id; delete row.created_at; row.updated_at = new Date().toISOString();
   const { error } = editing.id ? await sb.from("dm_automations").update(row).eq("id", editing.id) : await sb.from("dm_automations").insert(row);
