@@ -80,7 +80,7 @@ $("authForm").onsubmit = async (e) => {
   // accounts are confirmed on creation: sign straight in
   const s2 = await sb.auth.signInWithPassword({ email, password });
   if (s2.data?.session) location.href = "app.html";
-  else $("msg").textContent = "تم إنشاء الحساب. افتح رسالة التأكيد في بريدك ثم سجّل الدخول.";
+  else $("msg").textContent = "هذا البريد مسجّل من قبل. اضغط «دخول» واكتب كلمة السر التي اخترتها أول مرة، أو اضغط «نسيت كلمة السر».";
 };
 
 $("forgot").onclick = async (e) => {
