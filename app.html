@@ -138,6 +138,7 @@
         <div class="stat" id="bTotal" style="margin:10px 0">—</div>
         <div class="card" style="background:#ffffff;color:#111111;font-weight:600;font-size:15px;line-height:1.8;white-space:pre-wrap" id="bInstr">…</div>
         <a id="bImgLink" target="_blank" style="display:none"><img id="bImg" alt="مثال ملء صك الحوالة البريدية CCP" style="width:100%;border-radius:10px;margin-top:8px;border:1px solid var(--line)"></a>
+        <div class="warnx" id="bImgNote" style="display:none">⚠️ المبلغ المكتوب في الصورة مثال فقط. اكتب في الصك «المبلغ المطلوب» الظاهر أعلاه.</div>
         <label style="margin-top:10px">صورة وصل الدفع (BaridiMob أو CCP أو CIB)</label>
         <input type="file" id="bFile" accept="image/*,application/pdf">
         <div class="row" style="margin-top:10px"><button class="btn" id="bSend">إرسال الوصل</button><span class="muted" id="bMsg"></span></div>
@@ -508,11 +509,11 @@ async function loadBilling() {
   $("bPlan").innerHTML = plansCache.map((p) => `<option value="${p.id}">${esc(p.name)} — ${p.price_dzd.toLocaleString("fr-FR")} دج/شهر — ${p.monthly_contacts.toLocaleString("fr-FR")} جهة اتصال</option>`).join("");
   const P = Object.fromEntries((pub || []).map((r) => [r.key, r.value]));
   $("bInstr").textContent = P.pay_instructions || "تعليمات الدفع غير متوفرة بعد — راسلنا.";
-  if (/^https:\/\//.test(P.pay_image || "")) { $("bImg").src = P.pay_image; $("bImgLink").href = P.pay_image; $("bImgLink").style.display = ""; }
+  if (/^https:\/\//.test(P.pay_image || "")) { $("bImg").src = P.pay_image; $("bImgLink").href = P.pay_image; $("bImgLink").style.display = ""; $("bImgNote").style.display = ""; }
   $("bList").innerHTML = (pays || []).map((p) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${PAYST[p.status]}</b> · ${esc(p.plan)} · ${p.months} شهر · ${p.amount_dzd.toLocaleString("fr-FR")} دج<div class="hint">${fmt(p.created_at)}${p.note ? " — " + esc(p.note) : ""}</div></div>`).join("") || '<div class="muted">لا شيء بعد.</div>';
   bTotal();
 }
-function bTotal() { const p = plansCache.find((x) => x.id === $("bPlan").value); $("bTotal").textContent = p ? (p.price_dzd * +$("bMonths").value).toLocaleString("fr-FR") + " دج" : "—"; }
+function bTotal() { const p = plansCache.find((x) => x.id === $("bPlan").value); $("bTotal").textContent = p ? "المبلغ المطلوب: " + (p.price_dzd * +$("bMonths").value).toLocaleString("fr-FR") + " دج" : "—"; }
 $("bPlan").onchange = bTotal; $("bMonths").onchange = bTotal;
 $("bSend").onclick = async () => {
   const f = $("bFile").files[0]; if (!f) return $("bMsg").textContent = "اختر صورة الوصل.";
