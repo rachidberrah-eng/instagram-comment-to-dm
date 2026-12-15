@@ -187,10 +187,14 @@
         </div></div>
 
         <div class="step"><div class="sn">2</div><div class="sb">
-          <h4>الكلمة التي يكتبها المتابع في التعليق</h4>
-          <input id="f_keywords" placeholder="مثال: براح، رابط">
-          <div class="hint">يمكن وضع أكثر من كلمة، افصل بينها بفاصلة. <b>اتركها فارغة لتعمل مع أي تعليق.</b></div>
-          <select id="f_mode" style="margin-top:8px"><option value="contains">التعليق يحتوي الكلمة</option><option value="exact">التعليق هو الكلمة فقط</option><option value="any">أي تعليق (بدون كلمة)</option></select>
+          <h4>متى تعمل؟</h4>
+          <label class="row anyrow" style="margin:0"><span class="switch"><input type="checkbox" id="f_any"><span></span></span> <b>مع أي تعليق (بدون كلمة)</b></label>
+          <div id="kwBox">
+            <label>أو الكلمة التي يكتبها المتابع في التعليق</label>
+            <input id="f_keywords" placeholder="مثال: براح، رابط">
+            <div class="hint">يمكن وضع أكثر من كلمة، افصل بينها بفاصلة.</div>
+            <select id="f_mode" style="margin-top:8px"><option value="contains">التعليق يحتوي الكلمة</option><option value="exact">التعليق هو الكلمة فقط</option><option value="any" hidden>أي تعليق</option></select>
+          </div>
           <label class="row" style="font-weight:400"><span class="switch"><input type="checkbox" id="f_dm"><span></span></span> تعمل أيضًا إذا أرسل الكلمة في الخاص</label>
         </div></div>
 
@@ -791,7 +795,7 @@ async function openEditor(a) {
   editing = a ? { ...a } : { ...DEF, account_id: account.id };
   $("edTitle").textContent = a ? "تعديل الأتمتة" : "أتمتة جديدة";
   $("edDelete").style.display = a ? "" : "none"; $("edMsg").textContent = "";
-  $("f_name").value = editing.name; $("f_keywords").value = (editing.keywords || []).join("، "); $("f_mode").value = editing.match_mode;
+  $("f_name").value = editing.name; $("f_keywords").value = (editing.keywords || []).join("، "); $("f_any").checked = editing.match_mode === "any"; $("f_mode").value = editing.match_mode === "any" ? "contains" : editing.match_mode;
   $("f_dm").checked = editing.dm_trigger; $("f_public").value = (editing.public_replies || []).join("\n");
   $("f_open").value = editing.opening_message; $("f_openBtn").value = editing.opening_button;
   $("f_follow").checked = editing.require_follow; $("f_followMsg").value = editing.follow_message; $("f_followBtn").value = editing.follow_button;
@@ -820,7 +824,7 @@ function readForm() {
   Object.assign(editing, {
     name: $("f_name").value.trim() || "أتمتة جديدة",
     keywords: $("f_keywords").value.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean),
-    match_mode: $("f_mode").value, dm_trigger: $("f_dm").checked,
+    match_mode: $("f_any").checked ? "any" : ($("f_mode").value === "any" ? "contains" : $("f_mode").value), dm_trigger: $("f_dm").checked,
     public_replies: $("f_public").value.split("\n").map((s) => s.trim()).filter(Boolean),
     opening_message: $("f_open").value.trim(), opening_button: $("f_openBtn").value.trim() || "أرسل لي الرابط",
     require_follow: $("f_follow").checked, follow_message: $("f_followMsg").value.trim(), follow_button: $("f_followBtn").value.trim() || "تابعت ✅",
@@ -835,8 +839,7 @@ function pvComment(kw, reply) {
 }
 const bub = (msg, btn) => `<div class="bubble">${esc(msg || "…")}${btn ? `<span class="b">${esc(btn)}</span>` : ""}</div>`;
 function preview() {
-  if (!$("f_keywords").value.trim() && document.activeElement === $("f_keywords")) $("f_mode").value = "any"; else if ($("f_keywords").value.trim() && $("f_mode").value === "any" && document.activeElement === $("f_keywords")) $("f_mode").value = "contains";
-  readForm(); $("followBox").style.display = editing.require_follow ? "" : "none";
+  readForm(); $("kwBox").style.display = $("f_any").checked ? "none" : ""; $("followBox").style.display = editing.require_follow ? "" : "none";
   const kw = editing.match_mode === "any" ? "تعليق" : (editing.keywords[0] || "الكلمة");
   const reply = editing.public_replies[0] || "";
   [["openBtn", 20], ["followBtn", 20], ["linkBtn", 20]].forEach(([k, n]) => { const v = $("f_" + k).value; $("c_" + k).textContent = `(${[...v].length}/${n})`; });
@@ -857,7 +860,7 @@ $("newAuto").onclick = () => openEditor(null);
 $("edClose").onclick = () => $("editor").classList.remove("on");
 $("edSave").onclick = async () => {
   readForm();
-  if (!editing.keywords.length) { editing.match_mode = "any"; $("f_mode").value = "any"; }
+  if (editing.match_mode !== "any" && !editing.keywords.length) { $("edMsg").textContent = "اكتب كلمة، أو فعّل «مع أي تعليق» في الخطوة 2."; return; }
   if (editing.link_url && !/^https:\/\//.test(editing.link_url)) { $("edMsg").textContent = "الرابط يجب أن يبدأ بـ https://"; return; }
   const row = { ...editing }; delete row.id; delete row.created_at; row.updated_at = new Date().toISOString();
   const { error } = editing.id ? await sb.from("dm_automations").update(row).eq("id", editing.id) : await sb.from("dm_automations").insert(row);
