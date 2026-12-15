@@ -56,8 +56,11 @@
         <div class="row"><h2 style="margin:0">المساعد الذكي</h2><div class="spacer"></div><label class="row" style="margin:0;font-weight:400"><span class="switch"><input type="checkbox" id="aiOn"><span></span></span> مفعّل</label></div>
         <div class="hint">يرد تلقائيًا بالفصحى على الرسائل الخاصة التي لا تطابق أي كلمة مفتاحية، اعتمادًا على المعلومات التي تكتبها هنا فقط. إن لم يجد الجواب يقول إنك سترد بنفسك، ويضع المحادثة في «تحتاج ردًّا منك».</div>
         <label>الحساب</label><select id="aiAcc"></select>
-        <label>معلومات الحساب (أسعار، مواعيد، عنوان، روابط، أسئلة شائعة…)</label>
-        <textarea id="aiKnow" rows="14"></textarea>
+        <div class="hint" style="margin-top:8px">املأ الخانات التي تخصّك فقط واترك الباقي فارغًا. المساعد لن يقول شيئًا غير مكتوب هنا. <button class="btn ghost small" id="aiExample" type="button">املأ بمثال</button></div>
+        <div id="aiForm"></div>
+        <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">متقدم: النص الكامل الذي يقرؤه المساعد</summary>
+          <textarea id="aiKnow" rows="10" style="margin-top:6px"></textarea>
+          <div class="hint">يُبنى تلقائيًا من الخانات أعلاه. يمكنك تعديله يدويًا؛ إن عدّلت الخانات بعدها سيُعاد بناؤه.</div></details>
         <label>كلمات تحوّل المحادثة إليك مباشرة</label><input id="aiHand" placeholder="إنسان، موظف، الأستاذ">
         <div class="row" style="margin-top:12px"><button class="btn" id="aiSave">حفظ</button><span class="muted" id="aiMsg"></span></div>
       </div>
@@ -371,16 +374,51 @@ async function loadAi() {
   if (!accs.length) { $("aiMsg").textContent = "اربط حسابًا أولًا."; return; }
   await showAi();
 }
+const AI_FIELDS = [
+  ["name", "1. اسم نشاطك", "مثال: مدرسة النور لدروس الدعم — سطيف", 1],
+  ["offer", "2. ماذا تقدّم؟", "مثال: دروس دعم في الرياضيات والفيزياء للسنة الثالثة ثانوي", 2],
+  ["prices", "3. الأسعار والعروض (سطر لكل سعر)", "مثال:\nالفوج العادي: 3000 دج للشهر\nالفوج الخاص: 8000 دج للشهر", 3],
+  ["times", "4. المواعيد والأفواج", "مثال:\nالفوج 1: السبت والثلاثاء 14:00–16:00\nالفوج 2: الجمعة 08:00–10:00", 3],
+  ["place", "5. العنوان أو رابط الموقع على Google Maps", "مثال: حي 500 مسكن قرب المسجد — https://maps.app.goo.gl/...", 1],
+  ["phone", "6. هاتف أو واتساب للتواصل (اختياري)", "مثال: 0555 00 00 00", 1],
+  ["links", "7. روابط مهمة (التسجيل، الموقع، المجلات…)", "مثال: التسجيل: https://...", 2],
+  ["faq", "8. أسئلة يطرحها الناس كثيرًا وأجوبتها", "مثال:\nهل يوجد درس تجريبي؟ نعم، الحصة الأولى مجانية.\nهل الدروس عن بعد؟ لا، حضوريًا فقط.", 4],
+  ["never", "9. ما لا يجب أن يجيب عنه المساعد (يحوّله إليك)", "مثال: التسجيل، الأماكن الشاغرة، التخفيضات", 1],
+];
+const AI_EXAMPLE = { name: "مدرسة النور لدروس الدعم — سطيف", offer: "دروس دعم في الرياضيات والفيزياء للسنة الثالثة ثانوي (كل الشعب)", prices: "الفوج العادي: 3000 دج للشهر\nالفوج الخاص: 8000 دج للشهر", times: "الفوج 1: السبت والثلاثاء 14:00–16:00\nالفوج 2: الجمعة 08:00–10:00", place: "حي 500 مسكن، قرب المسجد الكبير", phone: "", links: "", faq: "هل الحصة الأولى مجانية؟ نعم.\nهل الدروس عن بعد؟ لا، حضوريًا فقط.", never: "التسجيل والأماكن الشاغرة والتخفيضات" };
+function aiCompose(f) {
+  const L = [];
+  if (f.name) L.push("الحساب: " + f.name);
+  if (f.offer) L.push("ماذا نقدّم: " + f.offer);
+  if (f.prices) L.push("الأسعار:\n" + f.prices);
+  if (f.times) L.push("المواعيد والأفواج:\n" + f.times);
+  if (f.place) L.push("العنوان / الموقع: " + f.place + " (أعطه لمن يسأل عن المكان)");
+  if (f.phone) L.push("للتواصل: " + f.phone);
+  if (f.links) L.push("روابط مهمة:\n" + f.links);
+  if (f.faq) L.push("أسئلة شائعة:\n" + f.faq);
+  if (f.never) L.push("لا تجب عن هذه الأمور وحوّلها إلى صاحب الحساب: " + f.never);
+  return L.join("\n\n");
+}
+function aiReadForm() { return Object.fromEntries(AI_FIELDS.map(([k]) => [k, ($("ai_" + k)?.value || "").trim()])); }
+function aiFillForm(f) { AI_FIELDS.forEach(([k]) => { if ($("ai_" + k)) $("ai_" + k).value = f?.[k] || ""; }); }
+$("aiForm").innerHTML = AI_FIELDS.map(([k, label, ph, rows]) => `<label>${label}</label>${rows > 1 ? `<textarea id="ai_${k}" rows="${rows}" placeholder="${esc(ph)}"></textarea>` : `<input id="ai_${k}" placeholder="${esc(ph)}">`}`).join("");
+$("aiForm").oninput = () => { $("aiKnow").value = aiCompose(aiReadForm()); };
+$("aiExample").onclick = () => { if (Object.values(aiReadForm()).some(Boolean) && !confirm("سيستبدل المثال ما كتبته. متابعة؟")) return; aiFillForm(AI_EXAMPLE); $("aiKnow").value = aiCompose(AI_EXAMPLE); toast("هذا مثال فقط — غيّره بمعلوماتك الحقيقية"); };
 async function showAi() {
   const { data } = await sb.from("dm_ai").select("*").eq("account_id", $("aiAcc").value).maybeSingle();
   $("aiOn").checked = !!data?.enabled;
-  $("aiKnow").value = data?.knowledge || KNOW_TEMPLATE;
+  aiFillForm(data?.form || {});
+  $("aiKnow").value = data?.knowledge || "";
+  if (data?.knowledge && !Object.values(data?.form || {}).some(Boolean)) $("aiKnow").closest("details").open = true;
   $("aiHand").value = (data?.handoff_keywords || ["إنسان", "موظف", "الأستاذ"]).join("، ");
   $("aiMsg").textContent = "";
 }
 $("aiAcc").onchange = showAi;
 $("aiSave").onclick = async () => {
-  const row = { account_id: $("aiAcc").value, enabled: $("aiOn").checked, knowledge: $("aiKnow").value,
+  const form = aiReadForm();
+  if (!$("aiKnow").value.trim() && Object.values(form).some(Boolean)) $("aiKnow").value = aiCompose(form);
+  if ($("aiOn").checked && !$("aiKnow").value.trim()) { $("aiMsg").textContent = "املأ بعض المعلومات قبل التفعيل."; return; }
+  const row = { account_id: $("aiAcc").value, enabled: $("aiOn").checked, knowledge: $("aiKnow").value, form,
     handoff_keywords: $("aiHand").value.split(/[،,]/).map((x) => x.trim()).filter(Boolean), updated_at: new Date().toISOString() };
   const { error } = await sb.from("dm_ai").upsert(row);
   $("aiMsg").textContent = error ? "خطأ: " + error.message : "✅ حُفظ";
