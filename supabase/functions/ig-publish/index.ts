@@ -23,9 +23,13 @@ async function step(post: any) {
   const token = await tokenFor(db, post.account_id);
   if (!acc || !token) throw new Error("account_disconnected");
   if (!post.container_id) {
-    const { data: s, error } = await db.storage.from(BUCKET).createSignedUrl(post.media_path, 3 * 3600);
-    if (error) throw error;
-    const body = new URLSearchParams({ media_type: post.media_type || "REELS", video_url: s.signedUrl, caption: post.caption ?? "", share_to_feed: String(post.share_to_feed !== false) });
+    let videoUrl = String(post.media_path);
+    if (!/^https:\/\//.test(videoUrl)) { // a file in our bucket; external https links are used as they are
+      const { data: s, error } = await db.storage.from(BUCKET).createSignedUrl(post.media_path, 3 * 3600);
+      if (error) throw error;
+      videoUrl = s.signedUrl;
+    }
+    const body = new URLSearchParams({ media_type: post.media_type || "REELS", video_url: videoUrl, caption: post.caption ?? "", share_to_feed: String(post.share_to_feed !== false) });
     const c = await g(`/${acc.ig_user_id}/media`, token, { method: "POST", body });
     await db.from("dm_posts").update({ container_id: c.id, status: "processing", updated_at: new Date().toISOString() }).eq("id", post.id);
     return "processing";
@@ -37,7 +41,7 @@ async function step(post: any) {
   let permalink: string | null = null;
   try { permalink = (await g(`/${pub.id}?fields=permalink`, token)).permalink ?? null; } catch (_) { /* optional */ }
   await db.from("dm_posts").update({ status: "published", ig_media_id: pub.id, permalink, updated_at: new Date().toISOString() }).eq("id", post.id);
-  await db.storage.from(BUCKET).remove([post.media_path]); // keep storage small
+  if (!/^https:\/\//.test(String(post.media_path))) await db.storage.from(BUCKET).remove([post.media_path]); // keep storage small
   return "published";
 }
 
@@ -103,7 +107,7 @@ Deno.serve(async (req) => {
         await own(p.account_id);
         if (p.status !== "scheduled") throw new Error("too_late");
         await db.from("dm_posts").update({ status: "canceled" }).eq("id", p.id);
-        await db.storage.from(BUCKET).remove([p.media_path]);
+        if (!/^https:\/\//.test(String(p.media_path))) await db.storage.from(BUCKET).remove([p.media_path]);
         return json({ ok: true });
       }
       case "check": {
