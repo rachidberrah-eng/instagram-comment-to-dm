@@ -27,6 +27,7 @@
     <button data-t="ai">🤖 المساعد الذكي</button>
     <button data-t="publish">📅 النشر والجدولة</button>
     <button data-t="contacts">جهات الاتصال</button>
+    <button data-t="billing">💳 الاشتراك</button>
     <button data-t="activity">النشاط</button>
     <button data-t="admin" id="adminTab" style="display:none">الإدارة</button>
   </div>
@@ -94,6 +95,23 @@
       </div>
     </div>
   </section>
+  <section id="t-billing" style="display:none">
+    <div class="grid g2">
+      <div class="card">
+        <h2 style="margin-top:0">رقّ اشتراكك — الدفع بالدينار</h2>
+        <label>الخطة</label><select id="bPlan"></select>
+        <label>المدة</label><select id="bMonths"><option value="1">شهر</option><option value="3">3 أشهر</option><option value="6">6 أشهر</option><option value="12">سنة</option></select>
+        <div class="stat" id="bTotal" style="margin:10px 0">—</div>
+        <div class="card" style="background:var(--soft,#f6f7f9);white-space:pre-wrap" id="bInstr">…</div>
+        <label style="margin-top:10px">صورة وصل الدفع (BaridiMob أو CCP أو CIB)</label>
+        <input type="file" id="bFile" accept="image/*,application/pdf">
+        <div class="row" style="margin-top:10px"><button class="btn" id="bSend">إرسال الوصل</button><span class="muted" id="bMsg"></span></div>
+        <div class="hint">يُفعَّل اشتراكك بعد مراجعة الوصل (عادة في نفس اليوم).</div>
+      </div>
+      <div class="card"><h3 style="margin-top:0">مدفوعاتي</h3><div id="bList"></div></div>
+    </div>
+  </section>
+
   <section id="t-contacts" style="display:none"><div class="card"><table><thead><tr><th>المستخدم</th><th>يتابعك؟</th><th>أول تفاعل</th><th>آخر تفاعل</th></tr></thead><tbody id="contactRows"></tbody></table></div></section>
   <section id="t-activity" style="display:none"><div class="card"><table><thead><tr><th>الوقت</th><th>الحدث</th><th>الأتمتة</th><th>التفاصيل</th></tr></thead><tbody id="eventRows"></tbody></table></div></section>
   <section id="t-admin" style="display:none">
@@ -107,6 +125,10 @@
       <div class="row" style="margin-top:10px"><input id="fbSecret" type="password" class="ltr" placeholder="الصق مفتاح فيسبوك هنا" style="flex:1" autocomplete="off"><button class="btn" id="saveFbSecret">حفظ</button></div>
       <div class="hint" id="fbSecretStatus"></div>
     </div>
+    <div class="card"><h3 style="margin-top:0">وصولات الدفع</h3><div id="payRows" class="muted">…</div></div>
+    <div class="card"><h3 style="margin-top:0">تعليمات الدفع التي يراها المشتركون</h3>
+      <div class="hint">اكتب هنا بنفسك رقم حساب BaridiMob أو CCP واسم صاحبه. لا ترسله في المحادثة.</div>
+      <textarea id="payInstr" rows="5"></textarea><button class="btn small" id="payInstrSave" style="margin-top:6px">حفظ</button></div>
     <div class="card"><table><thead><tr><th>البريد</th><th>الاسم</th><th>الخطة</th><th>تنتهي في</th><th></th></tr></thead><tbody id="adminRows"></tbody></table></div></section>
   <footer><a href="privacy.html">سياسة الخصوصية</a> · <a href="terms.html">الشروط</a></footer>
 </div>
@@ -288,8 +310,8 @@ async function loadAutos() {
 // ---------- tabs ----------
 document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
-  ["autos", "inbox", "ai", "publish", "contacts", "activity", "admin"].forEach((t) => $("t-" + t).style.display = t === b.dataset.t ? "" : "none");
-  ({ inbox: loadThreads, ai: loadAi, publish: loadPosts, contacts: loadContacts, activity: loadActivity, admin: loadAdmin })[b.dataset.t]?.();
+  ["autos", "inbox", "ai", "publish", "contacts", "billing", "activity", "admin"].forEach((t) => $("t-" + t).style.display = t === b.dataset.t ? "" : "none");
+  ({ billing: loadBilling, inbox: loadThreads, ai: loadAi, publish: loadPosts, contacts: loadContacts, activity: loadActivity, admin: loadAdmin })[b.dataset.t]?.();
 });
 
 // ---------- inbox ----------
@@ -367,6 +389,60 @@ $("aiTry").onclick = async () => {
   $("aiA").textContent = "…";
   const r = await call("inbox", { action: "ai_test", account_id: $("aiAcc").value, question: q, knowledge: $("aiKnow").value });
   $("aiA").textContent = r.error ? (r.error === "no_gemini_key" ? "مفتاح Gemini غير محفوظ في الإدارة." : "خطأ: " + r.error) : r.reply + (r.handoff ? "\n\n(سيُحوَّل إليك)" : "");
+};
+
+// ---------- billing (dinars) ----------
+const PAYST = { pending: "⏳ قيد المراجعة", approved: "✅ مقبول", rejected: "❌ مرفوض" };
+let plansCache = [];
+async function loadBilling() {
+  const [{ data: plans }, { data: pub }, { data: pays }] = await Promise.all([
+    sb.from("dm_plans").select("*").gt("price_dzd", 0).order("price_dzd"),
+    sb.from("dm_public").select("value").eq("key", "pay_instructions").maybeSingle(),
+    sb.from("dm_payments").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false })]);
+  plansCache = plans || [];
+  $("bPlan").innerHTML = plansCache.map((p) => `<option value="${p.id}">${esc(p.name)} — ${p.price_dzd.toLocaleString("fr-FR")} دج/شهر — ${p.monthly_contacts.toLocaleString("fr-FR")} جهة اتصال</option>`).join("");
+  $("bInstr").textContent = pub?.value || "تعليمات الدفع غير متوفرة بعد — راسلنا.";
+  $("bList").innerHTML = (pays || []).map((p) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${PAYST[p.status]}</b> · ${esc(p.plan)} · ${p.months} شهر · ${p.amount_dzd.toLocaleString("fr-FR")} دج<div class="hint">${fmt(p.created_at)}${p.note ? " — " + esc(p.note) : ""}</div></div>`).join("") || '<div class="muted">لا شيء بعد.</div>';
+  bTotal();
+}
+function bTotal() { const p = plansCache.find((x) => x.id === $("bPlan").value); $("bTotal").textContent = p ? (p.price_dzd * +$("bMonths").value).toLocaleString("fr-FR") + " دج" : "—"; }
+$("bPlan").onchange = bTotal; $("bMonths").onchange = bTotal;
+$("bSend").onclick = async () => {
+  const f = $("bFile").files[0]; if (!f) return $("bMsg").textContent = "اختر صورة الوصل.";
+  if (f.size > 5 * 1024 * 1024) return $("bMsg").textContent = "الملف أكبر من 5 ميغابايت.";
+  $("bSend").disabled = true; $("bMsg").textContent = "جارٍ الإرسال…";
+  const path = `${session.user.id}/${Date.now()}.${(f.name.split(".").pop() || "jpg").toLowerCase()}`;
+  const up = await sb.storage.from("receipts").upload(path, f, { contentType: f.type });
+  if (up.error) { $("bSend").disabled = false; return $("bMsg").textContent = "خطأ: " + up.error.message; }
+  const { error } = await sb.from("dm_payments").insert({ user_id: session.user.id, plan: $("bPlan").value, months: +$("bMonths").value, amount_dzd: 0, receipt_path: path });
+  $("bSend").disabled = false;
+  $("bMsg").textContent = error ? "خطأ: " + error.message : "✅ أُرسل. سنفعّل اشتراكك بعد المراجعة.";
+  $("bFile").value = ""; loadBilling();
+};
+async function loadPayAdmin() {
+  const [{ data: pays }, { data: pub }, { data: profs }] = await Promise.all([
+    sb.from("dm_payments").select("*").order("created_at", { ascending: false }).limit(100),
+    sb.from("dm_public").select("value").eq("key", "pay_instructions").maybeSingle(),
+    sb.from("dm_profiles").select("user_id, email")]);
+  $("payInstr").value = pub?.value || "";
+  const mail = Object.fromEntries((profs || []).map((p) => [p.user_id, p.email]));
+  const rows = await Promise.all((pays || []).map(async (p) => {
+    const { data: u } = await sb.storage.from("receipts").createSignedUrl(p.receipt_path, 3600);
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)" data-p="${p.id}"><div class="row"><b>${PAYST[p.status]}</b><span class="ltr">${esc(mail[p.user_id] || "")}</span><span>${esc(p.plan)} · ${p.months} شهر · ${p.amount_dzd.toLocaleString("fr-FR")} دج</span><div class="spacer"></div>
+      ${u?.signedUrl ? `<a class="btn ghost small" target="_blank" href="${u.signedUrl}">الوصل</a>` : ""}
+      ${p.status === "pending" ? `<button class="btn small" data-ok="${p.id}">قبول</button><button class="btn danger small" data-no="${p.id}">رفض</button>` : ""}</div><div class="hint">${fmt(p.created_at)}</div></div>`;
+  }));
+  $("payRows").innerHTML = rows.join("") || "لا وصولات.";
+}
+$("payRows").onclick = async (e) => {
+  const ok = e.target.dataset.ok, no = e.target.dataset.no; if (!ok && !no) return;
+  const why = no ? prompt("سبب الرفض (يراه المشترك):") || "" : null;
+  const { error } = await sb.rpc("dm_decide_payment", { pid: ok || no, approve: !!ok, why });
+  toast(error ? "خطأ: " + error.message : ok ? "✅ فُعّل الاشتراك" : "تم الرفض"); loadPayAdmin(); if (ok) loadAdmin();
+};
+$("payInstrSave").onclick = async () => {
+  const { error } = await sb.from("dm_public").upsert({ key: "pay_instructions", value: $("payInstr").value, updated_at: new Date().toISOString() });
+  toast(error ? "خطأ: " + error.message : "تم الحفظ");
 };
 
 // ---------- publishing ----------
@@ -454,6 +530,7 @@ $("saveSecret").onclick = async () => {
 
 async function loadAdmin() {
   loadSecretStatus();
+  loadPayAdmin();
   const [{ data: profs }, { data: plans }] = await Promise.all([sb.from("dm_profiles").select("*").order("created_at", { ascending: false }), sb.from("dm_plans").select("*").order("price_dzd")]);
   $("adminRows").innerHTML = (profs || []).map((p) => `<tr data-u="${p.user_id}"><td class="ltr">${esc(p.email)}</td><td>${esc(p.full_name)}</td>
     <td><select class="pp">${plans.map((x) => `<option value="${x.id}" ${x.id === p.plan ? "selected" : ""}>${x.name}</option>`).join("")}</select></td>
