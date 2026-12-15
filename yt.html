@@ -48,7 +48,14 @@
       <button data-t="kw">🔎 الكلمات المفتاحية</button>
       <button data-t="ch">📊 تحليل القناة</button>
       <button data-t="ai">✍️ العناوين والأوصاف</button>
+      <button data-t="ig">📸 منافسو إنستغرام</button>
     </div>
+
+    <section id="t-ig" style="display:none">
+      <div class="card"><h3 style="margin-top:0">مقارنة أسبوعية مع منافسيك على إنستغرام</h3>
+        <p class="muted" style="margin:0">تُحدَّث البيانات تلقائيًا كل أسبوع (عدد المتابعين، وآخر الريلزات ومشاهداتها). الأرقام علنية ومأخوذة من إنستغرام.</p></div>
+      <div id="igList" class="muted" style="margin-top:14px">جارٍ التحميل…</div>
+    </section>
 
     <section id="t-radar">
       <div class="grid g2">
@@ -190,8 +197,47 @@ document.querySelectorAll("[data-save]").forEach((b) => b.onclick = async () => 
 $("tabs").onclick = (e) => {
   const t = e.target.dataset.t; if (!t) return;
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  ["radar", "studio", "kw", "ch", "ai"].forEach((x) => $("t-" + x).style.display = x === t ? "" : "none");
+  ["radar", "studio", "kw", "ch", "ai", "ig"].forEach((x) => $("t-" + x).style.display = x === t ? "" : "none");
+  if (t === "ig") loadIg();
 };
+
+// ---------- Instagram competitors ----------
+async function loadIg() {
+  const box = $("igList");
+  const [{ data: comps, error: e1 }, { data: snaps, error: e2 }] = await Promise.all([
+    sb.from("ig_competitors").select("handle,name,is_me"),
+    sb.from("ig_snapshots").select("handle,taken_at,followers,following,posts,reels,notes").order("taken_at", { ascending: false }).limit(200),
+  ]);
+  if (e1 || e2) { box.innerHTML = `<div class="card bad">${esc((e1 || e2).message)}</div>`; return; }
+  if (!comps?.length) { box.innerHTML = '<div class="muted">لا يوجد منافسون بعد.</div>'; return; }
+  const med = (a) => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  const rows = comps.sort((a, b) => (b.is_me - a.is_me)).map((c) => {
+    const hs = (snaps || []).filter((s) => s.handle === c.handle);
+    const s = hs[0], prev = hs[1];
+    if (!s) return `<div class="card"><b>${esc(c.name)}</b> <span class="hint ltr">@${esc(c.handle)}</span><div class="muted">لا توجد بيانات بعد.</div></div>`;
+    const reels = s.reels || [];
+    const plays = reels.map((r) => r.plays || 0);
+    const d = prev ? s.followers - prev.followers : null;
+    const top = [...reels].sort((a, b) => (b.plays || 0) - (a.plays || 0)).slice(0, 3);
+    const recent = reels.filter((r) => r.at && (Date.now() - new Date(r.at)) < 30 * 864e5).length;
+    return `<div class="card" style="margin-bottom:12px${c.is_me ? ";border-color:var(--acc,#22d3ee)" : ""}">
+      <div class="row"><b style="flex:1">${c.is_me ? "⭐ " : ""}${esc(c.name)} <span class="hint ltr">@${esc(c.handle)}</span></b>
+      <a class="btn ghost small" target="_blank" href="https://www.instagram.com/${esc(c.handle)}/">فتح الحساب</a></div>
+      <div class="grid g2" style="margin-top:8px">
+        <div><div class="hint">المتابعون</div><b>${fmt(s.followers)}</b> ${d === null ? "" : `<span class="hint">(${d >= 0 ? "+" : ""}${fmt(d)} هذا الأسبوع)</span>`}</div>
+        <div><div class="hint">المنشورات</div><b>${fmt(s.posts)}</b></div>
+        <div><div class="hint">المشاهدات المعتادة لريلز (الوسيط)</div><b>${fmt(Math.round(med(plays)))}</b></div>
+        <div><div class="hint">ريلزات آخر 30 يومًا</div><b>${recent}</b></div>
+      </div>
+      <div class="hint" style="margin-top:10px">الأكثر مشاهدة:</div>
+      ${top.map((r) => `<div class="row" style="padding:4px 0;border-bottom:1px solid var(--line)"><a target="_blank" class="ltr" href="https://www.instagram.com/reel/${esc(r.code)}/">▶</a>
+        <div style="flex:1">${esc(r.caption || "—")}</div><span class="hint">${fmt(r.plays)} مشاهدة • ${r.sec || "?"} ث</span></div>`).join("")}
+      ${s.notes ? `<div class="out" style="margin-top:10px">${esc(s.notes)}</div>` : ""}
+      <div class="hint" style="margin-top:6px">آخر تحديث: ${new Date(s.taken_at).toLocaleDateString("ar-DZ")}</div>
+    </div>`;
+  });
+  box.innerHTML = rows.join("");
+}
 
 // ---------- keywords ----------
 $("kwGo").onclick = async () => {
