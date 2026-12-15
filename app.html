@@ -102,7 +102,7 @@
         <label>الخطة</label><select id="bPlan"></select>
         <label>المدة</label><select id="bMonths"><option value="1">شهر</option><option value="3">3 أشهر</option><option value="6">6 أشهر</option><option value="12">سنة</option></select>
         <div class="stat" id="bTotal" style="margin:10px 0">—</div>
-        <div class="card" style="background:var(--soft,#f6f7f9);white-space:pre-wrap" id="bInstr">…</div>
+        <div class="card" style="background:rgba(255,255,255,.06);color:inherit;white-space:pre-wrap" id="bInstr">…</div>
         <a id="bImgLink" target="_blank" style="display:none"><img id="bImg" alt="مثال ملء صك الحوالة البريدية CCP" style="width:100%;border-radius:10px;margin-top:8px;border:1px solid var(--line)"></a>
         <label style="margin-top:10px">صورة وصل الدفع (BaridiMob أو CCP أو CIB)</label>
         <input type="file" id="bFile" accept="image/*,application/pdf">
@@ -326,7 +326,7 @@ async function loadThreads() {
   const n = threads.filter((t) => t.needs_human).length;
   $("inboxBadge").style.display = n ? "" : "none"; $("inboxBadge").textContent = n;
   const list = $("ibHuman").checked ? threads.filter((t) => t.needs_human) : threads;
-  $("ibList").innerHTML = list.map((t, i) => `<div data-i="${threads.indexOf(t)}" style="padding:8px;border-bottom:1px solid var(--line);cursor:pointer;${cur && cur.peer_id === t.peer_id && cur.account_id === t.account_id ? "background:var(--soft,#f3f4f6)" : ""}">
+  $("ibList").innerHTML = list.map((t, i) => `<div data-i="${threads.indexOf(t)}" style="padding:8px;border-bottom:1px solid var(--line);cursor:pointer;${cur && cur.peer_id === t.peer_id && cur.account_id === t.account_id ? "background:rgba(255,255,255,.08)" : ""}">
     <div class="row"><span>${PLAT[accById(t.account_id)?.platform || "instagram"] || "💬"}</span><b class="ltr">${t.username ? "@" + esc(t.username) : esc(t.peer_id.slice(-6))}</b>${t.needs_human ? '<span class="pill warn">ينتظرك</span>' : ""}<div class="spacer"></div><span class="muted" style="font-size:12px">${fmt(t.last_at)}</span></div>
     <div class="muted" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t.last_direction === "out" ? "↩ " : ""}${esc(t.last_text)}</div></div>`).join("") || '<div class="muted">لا رسائل بعد.</div>';
 }
@@ -339,7 +339,7 @@ async function openThread(t) {
   $("ibComposer").style.display = ""; $("ibResolve").style.display = t.needs_human ? "" : "none"; $("ibResume").style.display = "";
   const { data } = await sb.from("dm_messages").select("*").eq("account_id", t.account_id).eq("peer_id", t.peer_id).order("created_at").limit(200);
   $("ibThread").innerHTML = (data || []).map((m) => `<div style="display:flex;justify-content:${m.direction === "in" ? "flex-start" : "flex-end"};margin:4px 0">
-    <div style="max-width:80%;padding:8px 10px;border-radius:12px;white-space:pre-wrap;background:${m.direction === "in" ? "#eef2f7" : m.sender === "ai" ? "#efe7ff" : "#dff3e6"}">
+    <div style="max-width:80%;padding:8px 10px;border-radius:12px;white-space:pre-wrap;background:${m.direction === "in" ? "rgba(255,255,255,.08)" : m.sender === "ai" ? "rgba(168,85,247,.22)" : "rgba(34,197,94,.18)"}">
     ${m.sender !== "user" ? `<div class="muted" style="font-size:11px">${WHO[m.sender] || ""}</div>` : ""}${esc(m.text)}<div class="muted" style="font-size:11px">${fmt(m.created_at)}</div></div></div>`).join("");
   $("ibThread").scrollTop = 1e9;
   loadThreads();
