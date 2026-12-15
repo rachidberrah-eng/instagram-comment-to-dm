@@ -1,6 +1,7 @@
 // Berrah DM — Facebook Page webhook: comment on a Page post -> private reply in Messenger with the link.
 // Automations of the Page itself apply, plus the owner's Instagram automations that target "all posts".
 import { admin, matches, VERIFY_TOKEN } from "../_shared/ig.ts";
+import { aiTurn, saveMessage } from "../_shared/ai.ts";
 
 const FB = "https://graph.facebook.com/v23.0";
 const db = admin();
@@ -69,6 +70,34 @@ async function onComment(pageId: string, v: any) {
   }
 }
 
+// ---------- Messenger DMs: inbox + AI ----------
+async function onMessage(pageId: string, m: any) {
+  const { data: acc } = await db.from("dm_accounts").select("id, status").eq("ig_user_id", pageId).eq("platform", "facebook").maybeSingle();
+  if (!acc || acc.status !== "active") return;
+  if (m.message?.is_echo) {
+    if (m.message?.app_id) return; // sent by our API
+    const peer = String(m.recipient?.id ?? "");
+    const fresh = await saveMessage(db, { account_id: acc.id, peer_id: peer, direction: "out", sender: "human", text: m.message?.text ?? "[مرفق]", mid: m.message?.mid });
+    if (fresh) await db.from("dm_contacts").upsert({ account_id: acc.id, igsid: peer, ai_paused_until: new Date(Date.now() + 12 * 3600e3).toISOString(), needs_human: false, last_seen: new Date().toISOString() }, { onConflict: "account_id,igsid" });
+    return;
+  }
+  const psid = String(m.sender?.id ?? ""); const text = m.message?.text;
+  if (!psid || !text) return;
+  if (!(await saveMessage(db, { account_id: acc.id, peer_id: psid, direction: "in", sender: "user", text, mid: m.message?.mid }))) return;
+  await db.from("dm_contacts").upsert({ account_id: acc.id, igsid: psid, last_seen: new Date().toISOString() }, { onConflict: "account_id,igsid" });
+  try {
+    const reply = await aiTurn(db, acc.id, psid, text);
+    if (!reply) return;
+    const { data: tok } = await db.from("dm_tokens").select("access_token").eq("account_id", acc.id).maybeSingle();
+    if (!tok) return;
+    const r = await fb(`/${pageId}/messages`, tok.access_token, { recipient: { id: psid }, messaging_type: "RESPONSE", message: { text: reply } });
+    await saveMessage(db, { account_id: acc.id, peer_id: psid, direction: "out", sender: "ai", text: reply, mid: r?.message_id ?? null });
+    await log(acc.id, null, "ai_reply", null, "facebook", psid);
+  } catch (e) {
+    await log(acc.id, null, "error", null, `ai: ${(e as Error).message}`, psid);
+  }
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   if (req.method === "GET") {
@@ -88,6 +117,9 @@ Deno.serve(async (req) => {
       if (ch.field === "feed") {
         try { await onComment(String(entry.id), ch.value); } catch (e) { console.error("fb comment", e); }
       }
+    }
+    for (const m of entry.messaging ?? []) {
+      try { await onMessage(String(entry.id), m); } catch (e) { console.error("fb message", e); }
     }
   }
   return new Response("ok");

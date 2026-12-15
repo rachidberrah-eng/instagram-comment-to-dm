@@ -2,6 +2,7 @@
 // Deploy with verify_jwt = false: Meta calls it directly; requests are authenticated by X-Hub-Signature-256.
 import { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { admin, appSecret, buttonMessage, graph, matches, sendMessage, tokenFor, verifySignature, VERIFY_TOKEN } from "../_shared/ig.ts";
+import { aiTurn, saveMessage } from "../_shared/ai.ts";
 
 type Account = { id: string; owner: string; ig_user_id: string; status: string };
 type Automation = Record<string, any>;
@@ -45,10 +46,10 @@ async function handle(body: any) {
       if (ch.field === "comments") await onComment(db, acc, ch.value ?? {});
     }
     for (const m of entry.messaging ?? []) {
-      if (m.message?.is_echo) continue;
+      if (m.message?.is_echo) { await onEcho(db, acc, m); continue; }
       if (m.postback?.payload) await onPostback(db, acc, m.sender?.id, m.postback.payload);
       else if (m.message?.quick_reply?.payload) await onPostback(db, acc, m.sender?.id, m.message.quick_reply.payload);
-      else if (m.message?.text) await onDirectText(db, acc, m.sender?.id, m.message.text);
+      else if (m.message?.text) await onDirectText(db, acc, m.sender?.id, m.message.text, m.message.mid);
     }
   }
 }
@@ -119,17 +120,48 @@ async function onComment(db: SupabaseClient, acc: Account, v: any) {
       buttonMessage(auto.opening_message, [{ type: "postback", title: auto.opening_button, payload: PAY_OPEN + auto.id }]),
       `${auto.opening_message}\n\nأرسل كلمة «${auto.keywords?.[0] ?? "رابط"}» هنا لتحصل على الرابط.`);
     await log(db, acc.id, "opening_sent", { automation_id: auto.id, igsid });
+    await saveMessage(db, { account_id: acc.id, peer_id: igsid, direction: "in", sender: "user", text: `💬 تعليق: ${text}`.slice(0, 500) });
+    await saveMessage(db, { account_id: acc.id, peer_id: igsid, direction: "out", sender: "auto", text: auto.opening_message });
   } catch (e) {
     await log(db, acc.id, "error", { automation_id: auto.id, igsid, detail: `private_reply: ${e}` });
   }
 }
 
-// ---------------- DM keyword trigger ----------------
-async function onDirectText(db: SupabaseClient, acc: Account, igsid: string, text: string) {
+/** A message sent from the account itself. If we did not send it (no stored mid), a human replied: pause the AI 12 h. */
+async function onEcho(db: SupabaseClient, acc: Account, m: any) {
+  const peer = m.recipient?.id; const mid = m.message?.mid;
+  if (!peer || !mid) return;
+  if (m.app_id || m.message?.app_id) return; // sent through the API (our automations), not by a human
+  // our own automatic sends arrive back as echoes within seconds
+  const { data: ours } = await db.from("dm_messages").select("id").eq("account_id", acc.id).eq("peer_id", peer).eq("direction", "out")
+    .neq("sender", "human").gte("created_at", new Date(Date.now() - 60e3).toISOString()).limit(1);
+  if (ours?.length) return;
+  const fresh = await saveMessage(db, { account_id: acc.id, peer_id: peer, direction: "out", sender: "human", text: m.message?.text ?? "[مرفق]", mid });
+  if (fresh) await touchContact(db, acc.id, peer, { ai_paused_until: new Date(Date.now() + 12 * 3600e3).toISOString(), needs_human: false });
+}
+
+/** Sends a plain text DM and stores it in the inbox. */
+async function sendText(db: SupabaseClient, acc: Account, igsid: string, text: string, sender: string) {
+  const token = await tokenFor(db, acc.id);
+  if (!token) return;
+  const r = await sendMessage(acc.ig_user_id, token, { id: igsid }, { text });
+  await saveMessage(db, { account_id: acc.id, peer_id: igsid, direction: "out", sender, text, mid: (r as any)?.message_id ?? null });
+}
+
+// ---------------- DM keyword trigger, then AI ----------------
+async function onDirectText(db: SupabaseClient, acc: Account, igsid: string, text: string, mid?: string) {
   if (!igsid) return;
+  if (!(await saveMessage(db, { account_id: acc.id, peer_id: igsid, direction: "in", sender: "user", text, mid }))) return; // duplicate
+  await touchContact(db, acc.id, igsid);
   const { data: autos } = await db.from("dm_automations").select("*").eq("account_id", acc.id).eq("active", true).eq("dm_trigger", true);
   const auto = (autos ?? []).find((a) => a.keywords?.length && matches(text, a.keywords, a.match_mode === "any" ? "contains" : a.match_mode));
-  if (!auto) return;
+  if (!auto) {
+    try {
+      const reply = await aiTurn(db, acc.id, igsid, text);
+      if (reply) { await sendText(db, acc, igsid, reply, "ai"); await log(db, acc.id, "ai_reply", { igsid }); }
+    } catch (e) { await log(db, acc.id, "error", { igsid, detail: `ai: ${e}` }); }
+    return;
+  }
   if (!(await withinPlan(db, acc, igsid))) { await log(db, acc.id, "limit", { automation_id: auto.id, igsid }); return; }
   await touchContact(db, acc.id, igsid);
   await deliver(db, acc, auto, igsid);
@@ -159,6 +191,7 @@ async function deliver(db: SupabaseClient, acc: Account, auto: Automation, igsid
           buttonMessage(auto.follow_message, [{ type: "postback", title: auto.follow_button, payload: PAY_RECHECK + auto.id }]),
           auto.follow_message);
         await log(db, acc.id, "follow_prompt", { automation_id: auto.id, igsid });
+        await saveMessage(db, { account_id: acc.id, peer_id: igsid, direction: "out", sender: "auto", text: auto.follow_message });
         return;
       }
     }
@@ -170,6 +203,7 @@ async function deliver(db: SupabaseClient, acc: Account, auto: Automation, igsid
         `${auto.link_message}\n${auto.link_url}`);
     }
     await log(db, acc.id, "link_sent", { automation_id: auto.id, igsid });
+    await saveMessage(db, { account_id: acc.id, peer_id: igsid, direction: "out", sender: "auto", text: `${auto.link_message}\n${auto.link_url ?? ""}`.trim() });
   } catch (e) {
     await log(db, acc.id, "error", { automation_id: auto.id, igsid, detail: `deliver: ${e}` });
   }

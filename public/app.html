@@ -22,6 +22,8 @@
 
   <div class="tabs" id="tabs">
     <button class="on" data-t="autos">الأتمتات</button>
+    <button data-t="inbox">💬 الرسائل <span class="pill warn" id="inboxBadge" style="display:none"></span></button>
+    <button data-t="ai">🤖 المساعد الذكي</button>
     <button data-t="publish">📅 النشر والجدولة</button>
     <button data-t="contacts">جهات الاتصال</button>
     <button data-t="activity">النشاط</button>
@@ -32,6 +34,41 @@
     <div class="row" style="margin-bottom:12px"><h2 style="margin:0">الأتمتات</h2><div class="spacer"></div><button class="btn" id="newAuto">+ أتمتة جديدة</button></div>
     <div class="grid g2" id="autoList"></div>
   </section>
+  <section id="t-inbox" style="display:none">
+    <div class="grid g2" style="grid-template-columns:minmax(220px,1fr) 2fr">
+      <div class="card" style="max-height:70vh;overflow:auto"><div class="row"><b>المحادثات</b><div class="spacer"></div><button class="btn ghost small" id="ibRefresh">تحديث</button></div>
+        <div class="row" style="margin:8px 0"><label class="row" style="font-weight:400;margin:0"><input type="checkbox" id="ibHuman" style="width:auto"> تحتاج ردًّا منك فقط</label></div>
+        <div id="ibList"></div></div>
+      <div class="card" style="display:flex;flex-direction:column;max-height:70vh">
+        <div class="row"><b id="ibTitle">اختر محادثة</b><div class="spacer"></div><button class="btn ghost small" id="ibResolve" style="display:none">تمّ ✅</button><button class="btn ghost small" id="ibResume" style="display:none">أعد تشغيل المساعد</button></div>
+        <div id="ibThread" style="flex:1;overflow:auto;padding:8px 0"></div>
+        <div class="row" id="ibComposer" style="display:none"><textarea id="ibText" rows="2" style="flex:1" placeholder="اكتب ردّك…"></textarea><button class="btn" id="ibSend">إرسال</button></div>
+        <div class="hint">يمكن الرد مجانًا خلال 24 ساعة من آخر رسالة للشخص (قاعدة Meta). عندما ترد بنفسك يتوقف المساعد مع هذا الشخص 12 ساعة.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-ai" style="display:none">
+    <div class="grid g2">
+      <div class="card">
+        <div class="row"><h2 style="margin:0">المساعد الذكي</h2><div class="spacer"></div><label class="row" style="margin:0;font-weight:400"><span class="switch"><input type="checkbox" id="aiOn"><span></span></span> مفعّل</label></div>
+        <div class="hint">يرد تلقائيًا بالفصحى على الرسائل الخاصة التي لا تطابق أي كلمة مفتاحية، اعتمادًا على المعلومات التي تكتبها هنا فقط. إن لم يجد الجواب يقول إنك سترد بنفسك، ويضع المحادثة في «تحتاج ردًّا منك».</div>
+        <label>الحساب</label><select id="aiAcc"></select>
+        <label>معلومات الحساب (أسعار، مواعيد، عنوان، روابط، أسئلة شائعة…)</label>
+        <textarea id="aiKnow" rows="14"></textarea>
+        <label>كلمات تحوّل المحادثة إليك مباشرة</label><input id="aiHand" placeholder="إنسان، موظف، الأستاذ">
+        <div class="row" style="margin-top:12px"><button class="btn" id="aiSave">حفظ</button><span class="muted" id="aiMsg"></span></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">جرّب المساعد</h3>
+        <div class="hint">اكتب سؤالًا كما سيكتبه تلميذ، وشاهد الرد قبل التفعيل. لا يُرسل شيء.</div>
+        <textarea id="aiQ" rows="3" placeholder="شحال سعر الدروس؟ / متى تبدأ الحصص؟"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="aiTry">جرّب</button></div>
+        <div class="phone" id="aiA" style="margin-top:10px;min-height:80px"></div>
+      </div>
+    </div>
+  </section>
+
   <section id="t-publish" style="display:none">
     <div class="grid g2">
       <div class="card">
@@ -124,7 +161,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", 3500); };
 const fmt = (d) => d ? new Date(d).toLocaleString("fr-DZ", { dateStyle: "short", timeStyle: "short" }) : "—";
-const KIND = { comment: "تعليق", opening_sent: "رسالة أولى", public_reply: "رد علني", follow_prompt: "طلب متابعة", link_sent: "أُرسل الرابط ✅", limit: "تجاوز حد الخطة ⚠️", error: "خطأ ❌" };
+const KIND = { ai_reply: "رد المساعد الذكي 🤖", comment: "تعليق", opening_sent: "رسالة أولى", public_reply: "رد علني", follow_prompt: "طلب متابعة", link_sent: "أُرسل الرابط ✅", limit: "تجاوز حد الخطة ⚠️", error: "خطأ ❌" };
 const ERR = { denied: "ألغيت الربط.", state: "انتهت صلاحية الطلب، أعد المحاولة.", exchange: "فشل الربط مع إنستغرام. تأكد أن الحساب احترافي (Business أو Creator).", taken: "هذا الحساب مربوط بمستخدم آخر.", missing: "رد غير مكتمل من إنستغرام." };
 
 let session, profile, plan, accounts = [], account = null, autos = [], media = [], editing = null, stats = {};
@@ -173,6 +210,7 @@ async function loadAll() {
   $("usageBar").style.width = Math.min(100, used / lim * 100) + "%";
   $("usageHint").textContent = `من أصل ${lim.toLocaleString("fr-FR")} في خطتك` + (used >= lim ? " — وصلت للحد، رقّ خطتك" : "");
   await loadAutos();
+  loadThreads().catch(() => {});
 }
 
 function renderAccount() {
@@ -233,9 +271,86 @@ async function loadAutos() {
 // ---------- tabs ----------
 document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
-  ["autos", "publish", "contacts", "activity", "admin"].forEach((t) => $("t-" + t).style.display = t === b.dataset.t ? "" : "none");
-  ({ publish: loadPosts, contacts: loadContacts, activity: loadActivity, admin: loadAdmin })[b.dataset.t]?.();
+  ["autos", "inbox", "ai", "publish", "contacts", "activity", "admin"].forEach((t) => $("t-" + t).style.display = t === b.dataset.t ? "" : "none");
+  ({ inbox: loadThreads, ai: loadAi, publish: loadPosts, contacts: loadContacts, activity: loadActivity, admin: loadAdmin })[b.dataset.t]?.();
 });
+
+// ---------- inbox ----------
+const PLAT = { facebook: "📘", instagram: "📸", whatsapp: "🟢", tiktok: "🎵" };
+const WHO = { user: "", auto: "🤖 أتمتة", ai: "✨ المساعد", human: "👤 أنت" };
+let threads = [], cur = null;
+const accById = (id) => (accounts || []).find((a) => a.id === id);
+async function loadThreads() {
+  const { data } = await sb.from("dm_threads").select("*").order("last_at", { ascending: false }).limit(300);
+  threads = data || [];
+  const n = threads.filter((t) => t.needs_human).length;
+  $("inboxBadge").style.display = n ? "" : "none"; $("inboxBadge").textContent = n;
+  const list = $("ibHuman").checked ? threads.filter((t) => t.needs_human) : threads;
+  $("ibList").innerHTML = list.map((t, i) => `<div data-i="${threads.indexOf(t)}" style="padding:8px;border-bottom:1px solid var(--line);cursor:pointer;${cur && cur.peer_id === t.peer_id && cur.account_id === t.account_id ? "background:var(--soft,#f3f4f6)" : ""}">
+    <div class="row"><span>${PLAT[accById(t.account_id)?.platform || "instagram"] || "💬"}</span><b class="ltr">${t.username ? "@" + esc(t.username) : esc(t.peer_id.slice(-6))}</b>${t.needs_human ? '<span class="pill warn">ينتظرك</span>' : ""}<div class="spacer"></div><span class="muted" style="font-size:12px">${fmt(t.last_at)}</span></div>
+    <div class="muted" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t.last_direction === "out" ? "↩ " : ""}${esc(t.last_text)}</div></div>`).join("") || '<div class="muted">لا رسائل بعد.</div>';
+}
+$("ibList").onclick = (e) => { const d = e.target.closest("[data-i]"); if (d) openThread(threads[+d.dataset.i]); };
+$("ibRefresh").onclick = () => { loadThreads(); if (cur) openThread(cur); };
+$("ibHuman").onchange = loadThreads;
+async function openThread(t) {
+  cur = t;
+  $("ibTitle").textContent = (PLAT[accById(t.account_id)?.platform] || "") + " " + (t.username ? "@" + t.username : t.peer_id);
+  $("ibComposer").style.display = ""; $("ibResolve").style.display = t.needs_human ? "" : "none"; $("ibResume").style.display = "";
+  const { data } = await sb.from("dm_messages").select("*").eq("account_id", t.account_id).eq("peer_id", t.peer_id).order("created_at").limit(200);
+  $("ibThread").innerHTML = (data || []).map((m) => `<div style="display:flex;justify-content:${m.direction === "in" ? "flex-start" : "flex-end"};margin:4px 0">
+    <div style="max-width:80%;padding:8px 10px;border-radius:12px;white-space:pre-wrap;background:${m.direction === "in" ? "#eef2f7" : m.sender === "ai" ? "#efe7ff" : "#dff3e6"}">
+    ${m.sender !== "user" ? `<div class="muted" style="font-size:11px">${WHO[m.sender] || ""}</div>` : ""}${esc(m.text)}<div class="muted" style="font-size:11px">${fmt(m.created_at)}</div></div></div>`).join("");
+  $("ibThread").scrollTop = 1e9;
+  loadThreads();
+}
+$("ibSend").onclick = async () => {
+  const text = $("ibText").value.trim(); if (!text || !cur) return;
+  $("ibSend").disabled = true;
+  const r = await call("inbox", { action: "send", account_id: cur.account_id, peer_id: cur.peer_id, text });
+  $("ibSend").disabled = false;
+  if (r.error) return toast(r.error === "window_closed" ? "مرّت أكثر من 24 ساعة على آخر رسالة منه — لا تسمح Meta بالرد الآن." : "خطأ: " + r.error);
+  $("ibText").value = ""; openThread(cur);
+};
+$("ibResolve").onclick = async () => { await call("inbox", { action: "resolve", account_id: cur.account_id, peer_id: cur.peer_id }); cur.needs_human = false; openThread(cur); };
+$("ibResume").onclick = async () => { await call("inbox", { action: "resume_ai", account_id: cur.account_id, peer_id: cur.peer_id }); toast("المساعد يرد على هذا الشخص من جديد"); };
+
+// ---------- AI assistant ----------
+const KNOW_TEMPLATE = `اسم الحساب: …
+ماذا نقدّم: …
+الأسعار: …
+المواعيد والأفواج: …
+العنوان: …
+رقم الهاتف / واتساب: …
+روابط مهمة: …
+أسئلة شائعة:
+- س: … ج: …`;
+async function loadAi() {
+  const accs = (accounts || []);
+  $("aiAcc").innerHTML = accs.map((a) => `<option value="${a.id}">${PLAT[a.platform || "instagram"] || ""} ${esc(a.username || a.ig_user_id)}</option>`).join("");
+  if (!accs.length) { $("aiMsg").textContent = "اربط حسابًا أولًا."; return; }
+  await showAi();
+}
+async function showAi() {
+  const { data } = await sb.from("dm_ai").select("*").eq("account_id", $("aiAcc").value).maybeSingle();
+  $("aiOn").checked = !!data?.enabled;
+  $("aiKnow").value = data?.knowledge || KNOW_TEMPLATE;
+  $("aiHand").value = (data?.handoff_keywords || ["إنسان", "موظف", "الأستاذ"]).join("، ");
+  $("aiMsg").textContent = "";
+}
+$("aiAcc").onchange = showAi;
+$("aiSave").onclick = async () => {
+  const row = { account_id: $("aiAcc").value, enabled: $("aiOn").checked, knowledge: $("aiKnow").value,
+    handoff_keywords: $("aiHand").value.split(/[،,]/).map((x) => x.trim()).filter(Boolean), updated_at: new Date().toISOString() };
+  const { error } = await sb.from("dm_ai").upsert(row);
+  $("aiMsg").textContent = error ? "خطأ: " + error.message : "✅ حُفظ";
+};
+$("aiTry").onclick = async () => {
+  const q = $("aiQ").value.trim(); if (!q || !$("aiAcc").value) return;
+  $("aiA").textContent = "…";
+  const r = await call("inbox", { action: "ai_test", account_id: $("aiAcc").value, question: q, knowledge: $("aiKnow").value });
+  $("aiA").textContent = r.error ? (r.error === "no_gemini_key" ? "مفتاح Gemini غير محفوظ في الإدارة." : "خطأ: " + r.error) : r.reply + (r.handoff ? "\n\n(سيُحوَّل إليك)" : "");
+};
 
 // ---------- publishing ----------
 const PST = { scheduled: "⏰ مجدول", processing: "⏳ يُعالج في إنستغرام", published: "✅ نُشر", error: "❌ خطأ", canceled: "ملغى" };
