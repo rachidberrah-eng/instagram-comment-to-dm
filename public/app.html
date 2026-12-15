@@ -17,7 +17,8 @@
     <div class="card"><div class="muted">جهات الاتصال هذا الشهر</div><div class="stat" id="usageNum">0</div><div class="bar"><i id="usageBar" style="width:0"></i></div><div class="hint" id="usageHint"></div></div>
     <div class="card"><div class="muted">روابط أُرسلت</div><div class="stat" id="linksNum">0</div><div class="hint">منذ البداية</div></div>
     <div class="card"><div class="muted">حساب إنستغرام</div><div id="accBox" class="row" style="margin-top:6px"></div>
-      <div class="muted" style="margin-top:10px">صفحة فيسبوك</div><div id="fbBox" style="margin-top:6px"></div></div>
+      <div class="muted" style="margin-top:10px">صفحة فيسبوك</div><div id="fbBox" style="margin-top:6px"></div>
+      <div class="muted" style="margin-top:10px">واتساب</div><div id="waBox" style="margin-top:6px"></div></div>
   </div>
 
   <div class="tabs" id="tabs">
@@ -197,9 +198,10 @@ async function loadAll() {
   $("adminTab").style.display = profile?.is_admin ? "" : "none";
 
   ({ data: accounts } = await sb.from("dm_accounts").select("*").neq("status", "disconnected").order("connected_at"));
-  account = (accounts || []).find((a) => a.platform !== "facebook") || null;
+  account = (accounts || []).find((a) => !a.platform || a.platform === "instagram") || null;
   renderAccount();
   renderPages();
+  renderWa();
 
   const { data: usage } = await sb.from("dm_usage").select("*");
   const used = (usage || []).reduce((s, u) => s + (u.contacts_this_month || 0), 0);
@@ -236,6 +238,21 @@ function renderPages() {
     || '<div class="hint">نفس الكلمات تعمل على تعليقات صفحتك، ويصل الرابط في Messenger.</div>') +
     `<button class="btn ghost small" id="fbConnect" style="margin-top:6px">${pages.length ? "إعادة ربط / إضافة صفحة" : "ربط صفحة فيسبوك"}</button>`;
   $("fbConnect").onclick = async () => { const r = await call("fb-oauth"); if (r.url) location.href = r.url; else toast("تعذر بدء ربط فيسبوك"); };
+}
+
+function renderWa() {
+  const wa = (accounts || []).filter((a) => a.platform === "whatsapp");
+  $("waBox").innerHTML = wa.map((w) => `<div class="row">🟢 <b class="ltr">${esc(w.username)}</b> <span class="pill ok">متصل</span></div>`).join("") +
+    `<details style="margin-top:6px"><summary class="btn ghost small" style="display:inline-block">${wa.length ? "إضافة رقم آخر" : "ربط رقم واتساب"}</summary>
+     <div class="hint">من Meta ← WhatsApp ← API Setup انسخ المعرّفين، ومن «System users» أنشئ رمزًا دائمًا (Permanent token). الرمز سري: الصقه هنا فقط.</div>
+     <input id="waPid" class="ltr" placeholder="Phone number ID" style="margin-top:6px"><input id="waWaba" class="ltr" placeholder="WhatsApp Business Account ID" style="margin-top:6px">
+     <input id="waTok" type="password" class="ltr" placeholder="Permanent access token" autocomplete="off" style="margin-top:6px">
+     <button class="btn small" id="waGo" style="margin-top:6px">ربط</button></details>`;
+  $("waGo").onclick = async () => {
+    const r = await call("inbox", { action: "wa_connect", phone_number_id: $("waPid").value, waba_id: $("waWaba").value, token: $("waTok").value });
+    if (r.error) return toast(r.error === "bad_input" ? "تأكد من المعرّفين والرمز" : r.error === "taken" ? "هذا الرقم مربوط بمستخدم آخر" : "خطأ: " + r.error);
+    toast(`تم ربط واتساب ✅ ${r.number || ""}`); loadAll();
+  };
 }
 
 async function connect() {

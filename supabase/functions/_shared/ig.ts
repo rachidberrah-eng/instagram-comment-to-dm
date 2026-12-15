@@ -148,16 +148,13 @@ export async function tokenFor(db: SupabaseClient, accountId: string): Promise<s
 
 /** Normalizes Arabic/Latin text for keyword matching (case, diacritics, alef/ya/ta marbuta forms, tatweel). */
 export function norm(s: string) {
-  return (s ?? "")
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[ً-ٰٟـ]/g, "")
-    .replace(/[إأآٱ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (s ?? "").toLowerCase().normalize("NFKD")
+    .replace(/[\u064B-\u0670\u065F\u0640]/g, "")
+    .replace(/[\u0625\u0623\u0622\u0671]/g, "\u0627")
+    .replace(/\u0649/g, "\u064A")
+    .replace(/\u0629/g, "\u0647")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ").trim();
 }
 
 export function matches(text: string, keywords: string[], mode: string) {
