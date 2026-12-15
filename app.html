@@ -557,7 +557,7 @@ $("payInstrSave").onclick = async () => {
 // ---------- AI video studio ----------
 let vModels = [], vPacks = [], vCur = null, vTimer = null;
 const VST = { draft: "✏️ مسودة", running: "⏳ قيد التوليد", done: "✅ جاهزة", failed: "❌ فشلت (أُرجعت النقاط)" };
-const VERR = { not_enough_credits: "رصيدك من النقاط لا يكفي — اشترِ باقة.", no_fal_key: "خدمة التوليد غير مفعّلة بعد (مفتاح fal.ai غير محفوظ).", no_gemini_key: "مفتاح Gemini غير محفوظ في الإدارة.", idea_too_short: "اكتب فكرة أوضح (جملة على الأقل).", plan_failed: "تعذّر تقسيم الفكرة، أعد المحاولة.", shots_not_ready: "يجب أن تكون كل اللقطات جاهزة قبل الدمج." };
+const VERR = { not_enough_credits: "رصيدك من النقاط لا يكفي — اشترِ باقة.", no_fal_key: "خدمة التوليد غير مفعّلة بعد (مفتاح fal.ai غير محفوظ).", no_gemini_key: "مفتاح Gemini غير محفوظ في الإدارة.", idea_too_short: "اكتب فكرة أوضح (جملة على الأقل)، أو أضف صورة واكتب مثلًا «حرّكهم».", plan_failed: "تعذّر تقسيم الفكرة، أعد المحاولة.", shots_not_ready: "يجب أن تكون كل اللقطات جاهزة قبل الدمج." };
 const vErr = (r) => VERR[r.error] || ("خطأ: " + r.error);
 const cost = (m, sec) => Math.max(1, Math.ceil(Number(m.credits_per_sec) * sec));
 async function vBalance() {
@@ -605,7 +605,7 @@ async function vOpen(id) {
   vRender(r.project);
 }
 $("vPlan").onclick = async () => {
-  const idea = $("vIdea").value.trim(); if (idea.length < 10) return $("vMsg").textContent = VERR.idea_too_short;
+  const idea = $("vIdea").value.trim(); if (idea.length < ($("vRef").files[0] ? 2 : 10)) return $("vMsg").textContent = VERR.idea_too_short;
   $("vPlan").disabled = true; $("vMsg").textContent = "جارٍ تقسيم الفكرة إلى لقطات…";
   let ref_paths = [];
   const f = $("vRef").files[0];
