@@ -116,3 +116,9 @@ html, body { overflow-x: hidden; }
   header.top { flex-wrap: wrap; gap: 8px; }
   nav, .tabs { overflow-x: auto; flex-wrap: nowrap; }
 }
+@media (max-width: 760px) {
+  td[data-l]::before { font-size: 14px; color: #c9d4e5; font-weight: 700; margin-bottom: 2px; }
+  td { font-size: 16px; color: #fff; }
+  td input, td select { width: 100%; max-width: 100%; box-sizing: border-box; }
+  input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 46px; text-align: start; }
+}
