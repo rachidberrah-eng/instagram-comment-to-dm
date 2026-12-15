@@ -26,6 +26,7 @@
     <button data-t="inbox">💬 الرسائل <span class="pill warn" id="inboxBadge" style="display:none"></span></button>
     <button data-t="ai">🤖 المساعد الذكي</button>
     <button data-t="publish">📅 النشر والجدولة</button>
+    <button data-t="video">🎬 فيديو بالذكاء الاصطناعي</button>
     <button data-t="contacts">جهات الاتصال</button>
     <button data-t="billing">💳 الاشتراك</button>
     <button data-t="activity">النشاط</button>
@@ -98,6 +99,36 @@
       </div>
     </div>
   </section>
+  <section id="t-video" style="display:none">
+    <div class="grid g2">
+      <div class="card">
+        <h2 style="margin-top:0">🎬 استوديو الفيديو بالذكاء الاصطناعي</h2>
+        <div class="row"><div class="stat" id="vBal">—</div><span class="muted">نقطة في رصيدك</span><div class="spacer"></div><button class="btn ghost small" id="vBuyOpen">شراء نقاط</button></div>
+        <label>فكرة الفيديو (بالعربية أو بأي لغة)</label>
+        <textarea id="vIdea" rows="4" placeholder="مثال: إعلان 30 ثانية لمحل حلويات في برج بوعريريج: الحلويات تخرج من الفرن، زبائن سعداء، وفي النهاية واجهة المحل ليلًا."></textarea>
+        <div class="grid g2">
+          <div><label>النموذج</label><select id="vModel"></select></div>
+          <div><label>عدد اللقطات</label><select id="vShots"><option>1</option><option>2</option><option selected>4</option><option>5</option><option>6</option><option>8</option></select></div>
+          <div><label>المقاس</label><select id="vAspect"><option value="9:16">عمودي 9:16 (ريلز)</option><option value="16:9">أفقي 16:9 (يوتيوب)</option><option value="1:1">مربع 1:1</option></select></div>
+          <div><label>صورة مرجعية (اختياري: منتج، شخصية، محل)</label><input type="file" id="vRef" accept="image/jpeg,image/png,image/webp"></div>
+        </div>
+        <div class="hint" id="vModelNote"></div>
+        <div class="row" style="margin-top:10px"><button class="btn" id="vPlan">اقترح اللقطات ✨ (مجانًا)</button><span class="muted" id="vMsg"></span></div>
+        <div class="hint">الخطوة 1: يقسّم الذكاء الاصطناعي فكرتك إلى لقطات قصيرة يمكنك تعديلها. الخطوة 2: تولّد اللقطات بالنقاط. الخطوة 3: تُدمج في فيديو واحد. إن فشلت لقطة تُرجع نقاطها تلقائيًا.</div>
+      </div>
+      <div class="card"><h3 style="margin-top:0">مشاريعي</h3><div id="vList" class="muted">…</div></div>
+    </div>
+    <div class="card" id="vBuy" style="display:none;margin-top:14px">
+      <h3 style="margin-top:0">شراء نقاط — الدفع بالدينار</h3>
+      <select id="vPack"></select>
+      <div class="card" style="background:#ffffff;color:#111111;font-weight:600;font-size:15px;line-height:1.8;white-space:pre-wrap;margin-top:8px" id="vInstr">…</div>
+      <label>صورة وصل الدفع</label><input type="file" id="vRcpt" accept="image/*,application/pdf">
+      <div class="row" style="margin-top:8px"><button class="btn" id="vBuySend">إرسال الوصل</button><span class="muted" id="vBuyMsg"></span></div>
+      <div id="vOrders" style="margin-top:10px"></div>
+    </div>
+    <div class="card" id="vProj" style="display:none;margin-top:14px"></div>
+  </section>
+
   <section id="t-billing" style="display:none">
     <div class="grid g2">
       <div class="card">
@@ -129,6 +160,10 @@
       <div class="row" style="margin-top:10px"><input id="fbSecret" type="password" class="ltr" placeholder="الصق مفتاح فيسبوك هنا" style="flex:1" autocomplete="off"><button class="btn" id="saveFbSecret">حفظ</button></div>
       <div class="hint" id="fbSecretStatus"></div>
     </div>
+    <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">مفتاح fal.ai (توليد الفيديو)</h3>
+      <p class="muted" style="margin:0">من fal.ai ← Dashboard ← API Keys ← Create key، ثم الصقه هنا. لا ترسله في المحادثة.</p>
+      <div class="row" style="margin-top:10px"><input id="falKey" type="password" class="ltr" placeholder="fal key" style="flex:1" autocomplete="off"><button class="btn" id="saveFal">حفظ</button></div></div>
+    <div class="card"><h3 style="margin-top:0">طلبات شراء النقاط</h3><div id="creditRows" class="muted">…</div></div>
     <div class="card"><h3 style="margin-top:0">وصولات الدفع</h3><div id="payRows" class="muted">…</div></div>
     <div class="card"><h3 style="margin-top:0">تعليمات الدفع التي يراها المشتركون</h3>
       <div class="hint">اكتب هنا بنفسك رقم حساب BaridiMob أو CCP واسم صاحبه. لا ترسله في المحادثة.</div>
@@ -314,8 +349,8 @@ async function loadAutos() {
 // ---------- tabs ----------
 document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
-  ["autos", "inbox", "ai", "publish", "contacts", "billing", "activity", "admin"].forEach((t) => $("t-" + t).style.display = t === b.dataset.t ? "" : "none");
-  ({ billing: loadBilling, inbox: loadThreads, ai: loadAi, publish: loadPosts, contacts: loadContacts, activity: loadActivity, admin: loadAdmin })[b.dataset.t]?.();
+  ["autos", "inbox", "ai", "publish", "video", "contacts", "billing", "activity", "admin"].forEach((t) => $("t-" + t).style.display = t === b.dataset.t ? "" : "none");
+  ({ billing: loadBilling, inbox: loadThreads, ai: loadAi, publish: loadPosts, video: loadVideo, contacts: loadContacts, activity: loadActivity, admin: loadAdmin })[b.dataset.t]?.();
 });
 
 // ---------- inbox ----------
@@ -486,6 +521,144 @@ $("payInstrSave").onclick = async () => {
   toast(error ? "خطأ: " + error.message : "تم الحفظ");
 };
 
+
+// ---------- AI video studio ----------
+let vModels = [], vPacks = [], vCur = null, vTimer = null;
+const VST = { draft: "✏️ مسودة", running: "⏳ قيد التوليد", done: "✅ جاهزة", failed: "❌ فشلت (أُرجعت النقاط)" };
+const VERR = { not_enough_credits: "رصيدك من النقاط لا يكفي — اشترِ باقة.", no_fal_key: "خدمة التوليد غير مفعّلة بعد (مفتاح fal.ai غير محفوظ).", no_gemini_key: "مفتاح Gemini غير محفوظ في الإدارة.", idea_too_short: "اكتب فكرة أوضح (جملة على الأقل).", plan_failed: "تعذّر تقسيم الفكرة، أعد المحاولة.", shots_not_ready: "يجب أن تكون كل اللقطات جاهزة قبل الدمج." };
+const vErr = (r) => VERR[r.error] || ("خطأ: " + r.error);
+const cost = (m, sec) => Math.max(1, Math.ceil(Number(m.credits_per_sec) * sec));
+async function vBalance() {
+  const { data } = await sb.from("dm_credits").select("balance").eq("user_id", session.user.id).maybeSingle();
+  $("vBal").textContent = (data?.balance ?? 0).toLocaleString("fr-FR");
+}
+async function loadVideo() {
+  const [{ data: models }, { data: packs }, { data: pub }] = await Promise.all([
+    sb.from("vg_models").select("*").eq("active", true).order("sort"),
+    sb.from("dm_credit_packs").select("*").eq("active", true).order("sort"),
+    sb.from("dm_public").select("value").eq("key", "pay_instructions").maybeSingle()]);
+  vModels = models || []; vPacks = packs || [];
+  $("vModel").innerHTML = vModels.map((m) => `<option value="${m.id}">${esc(m.name)} — ${cost(m, m.durations[0])} نقطة / ${m.durations[0]} ث</option>`).join("");
+  $("vModelNote").textContent = vModels[0]?.note || "";
+  $("vPack").innerHTML = vPacks.map((p) => `<option value="${p.id}">${esc(p.name)} — ${p.credits} نقطة — ${p.price_dzd.toLocaleString("fr-FR")} دج</option>`).join("");
+  $("vInstr").textContent = pub?.value || "تعليمات الدفع غير متوفرة بعد — راسلنا.";
+  vBalance(); vProjects();
+}
+$("vModel").onchange = () => { $("vModelNote").textContent = vModels.find((m) => m.id === $("vModel").value)?.note || ""; };
+$("vBuyOpen").onclick = () => { const b = $("vBuy"); b.style.display = b.style.display === "none" ? "" : "none"; if (b.style.display === "") vOrders(); };
+async function vOrders() {
+  const { data } = await sb.from("dm_credit_orders").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20);
+  $("vOrders").innerHTML = (data || []).map((o) => `<div class="hint">${PAYST[o.status]} · ${o.credits} نقطة · ${o.amount_dzd.toLocaleString("fr-FR")} دج · ${fmt(o.created_at)}${o.note ? " — " + esc(o.note) : ""}</div>`).join("");
+}
+$("vBuySend").onclick = async () => {
+  const f = $("vRcpt").files[0]; if (!f) return $("vBuyMsg").textContent = "اختر صورة الوصل.";
+  if (f.size > 5 * 1024 * 1024) return $("vBuyMsg").textContent = "الملف أكبر من 5 ميغابايت.";
+  $("vBuySend").disabled = true; $("vBuyMsg").textContent = "جارٍ الإرسال…";
+  const path = `${session.user.id}/credits-${Date.now()}.${(f.name.split(".").pop() || "jpg").toLowerCase()}`;
+  const up = await sb.storage.from("receipts").upload(path, f, { contentType: f.type });
+  if (up.error) { $("vBuySend").disabled = false; return $("vBuyMsg").textContent = "خطأ: " + up.error.message; }
+  const { error } = await sb.from("dm_credit_orders").insert({ user_id: session.user.id, pack_id: $("vPack").value, receipt_path: path });
+  $("vBuySend").disabled = false; $("vRcpt").value = "";
+  $("vBuyMsg").textContent = error ? "خطأ: " + error.message : "✅ أُرسل. تُضاف النقاط بعد مراجعة الوصل.";
+  vOrders();
+};
+async function vProjects() {
+  const { data } = await sb.from("vg_projects").select("id,title,status,created_at,merge").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(30);
+  $("vList").innerHTML = (data || []).map((p) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div style="flex:1">${esc(p.title || "بدون عنوان")}<div class="hint">${fmt(p.created_at)} · ${{ draft: "مسودة", rendering: "قيد التوليد", ready: "اللقطات جاهزة", merged: "✅ الفيديو النهائي جاهز" }[p.status] || p.status}</div></div><button class="btn ghost small" data-vopen="${p.id}">فتح</button></div>`).join("") || '<div class="muted">لا مشاريع بعد.</div>';
+}
+$("vList").onclick = async (e) => { const id = e.target.dataset.vopen; if (id) vOpen(id); };
+async function vOpen(id) {
+  const r = await call("vgen", { action: "status", id });
+  if (r.error) return toast(vErr(r));
+  vRender(r.project);
+}
+$("vPlan").onclick = async () => {
+  const idea = $("vIdea").value.trim(); if (idea.length < 10) return $("vMsg").textContent = VERR.idea_too_short;
+  $("vPlan").disabled = true; $("vMsg").textContent = "جارٍ تقسيم الفكرة إلى لقطات…";
+  let ref_paths = [];
+  const f = $("vRef").files[0];
+  if (f) {
+    if (f.size > 8 * 1024 * 1024) { $("vPlan").disabled = false; return $("vMsg").textContent = "الصورة أكبر من 8 ميغابايت."; }
+    const path = `${session.user.id}/${Date.now()}.${(f.name.split(".").pop() || "jpg").toLowerCase()}`;
+    const up = await sb.storage.from("vg-refs").upload(path, f, { contentType: f.type });
+    if (up.error) { $("vPlan").disabled = false; return $("vMsg").textContent = "خطأ في رفع الصورة: " + up.error.message; }
+    ref_paths = [path];
+  }
+  const r = await call("vgen", { action: "plan", idea, model_id: $("vModel").value, shots: +$("vShots").value, aspect: $("vAspect").value, ref_paths });
+  $("vPlan").disabled = false;
+  if (r.error) return $("vMsg").textContent = vErr(r);
+  $("vMsg").textContent = "✅ راجع اللقطات بالأسفل ثم اضغط «ولّد».";
+  vRender(r.project); vProjects();
+};
+function vRender(p) {
+  vCur = p; clearTimeout(vTimer);
+  const m = vModels.find((x) => x.id === p.model_id) || { credits_per_sec: 1, durations: [5] };
+  const todo = p.shots.filter((s) => s.status !== "done" && s.status !== "running");
+  const total = todo.reduce((a, s) => a + cost(m, s.sec), 0);
+  const allDone = p.shots.length > 0 && p.shots.every((s) => s.status === "done");
+  $("vProj").style.display = "";
+  $("vProj").innerHTML = `<div class="row"><h3 style="margin:0;flex:1">${esc(p.title || "مشروع")}</h3><span class="hint">${esc(m.name || "")} · ${esc(p.aspect)}${p.ref_paths?.length ? " · 🖼️ صورة مرجعية" : ""}</span></div>
+    ${p.shots.map((s) => `<div class="card" style="margin-top:10px" data-shot="${s.n}">
+      <div class="row"><b>اللقطة ${s.n}</b><span class="hint">${VST[s.status] || s.status}</span><div class="spacer"></div><span class="hint">${cost(m, s.sec)} نقطة</span></div>
+      ${s.url ? `<video src="${esc(s.url)}" controls playsinline style="width:100%;max-height:420px;border-radius:10px;margin-top:6px;background:#000"></video>` : ""}
+      <label>وصف اللقطة (بالإنجليزية أفضل للنموذج)</label><textarea class="vs-prompt ltr" rows="3" ${s.status === "running" ? "disabled" : ""}>${esc(s.prompt)}</textarea>
+      <div class="grid g2"><div><label>الجملة العربية (للتعليق لاحقًا)</label><input class="vs-line" value="${esc(s.line || "")}"></div>
+      <div><label>المدة</label><select class="vs-sec">${m.durations.map((d) => `<option value="${d}" ${d === s.sec ? "selected" : ""}>${d} ثوانٍ</option>`).join("")}</select></div></div>
+      ${p.ref_paths?.length ? `<label class="row" style="font-weight:400"><input type="checkbox" class="vs-ref" ${s.use_ref ? "checked" : ""} style="width:auto"> ابدأ هذه اللقطة من الصورة المرجعية</label>` : ""}
+      ${s.error ? `<div class="hint bad">${esc(s.error)}</div>` : ""}
+      ${s.status === "done" || s.status === "failed" ? `<button class="btn ghost small" data-redo="${s.n}">أعد توليد هذه اللقطة (${cost(m, s.sec)} نقطة)</button>` : ""}
+    </div>`).join("")}
+    <div class="row" style="margin-top:12px">
+      ${todo.length ? `<button class="btn" id="vGo">ولّد ${todo.length} لقطة — ${total} نقطة</button>` : ""}
+      ${allDone && p.shots.length > 1 && p.merge?.status !== "running" && p.merge?.status !== "done" ? `<button class="btn" id="vMerge">ادمج في فيديو واحد (1 نقطة)</button>` : ""}
+      <span class="muted" id="vPMsg"></span></div>
+    ${p.merge?.status === "running" ? '<div class="hint">⏳ جارٍ دمج اللقطات…</div>' : ""}
+    ${p.merge?.status === "failed" ? `<div class="hint bad">فشل الدمج (أُرجعت النقطة): ${esc(p.merge.error || "")}</div>` : ""}
+    ${p.merge?.url ? `<h3>الفيديو النهائي</h3><video src="${esc(p.merge.url)}" controls playsinline style="width:100%;max-height:560px;border-radius:12px;background:#000"></video><div class="row" style="margin-top:6px"><a class="btn small" href="${esc(p.merge.url)}" target="_blank" download>تحميل</a><span class="hint">احفظه عندك: الروابط المؤقتة قد تنتهي بعد مدة.</span></div>` : ""}
+    ${p.shots.length === 1 && p.shots[0].url ? `<div class="row" style="margin-top:6px"><a class="btn small" href="${esc(p.shots[0].url)}" target="_blank" download>تحميل الفيديو</a></div>` : ""}
+    <div class="hint" style="margin-top:8px">النسخة الحالية تولّد فيديو بدون صوت؛ أضف صوتك أو تعليقًا عند النشر. الصوت العربي التلقائي قادم في التحديث التالي.</div>`;
+  const go = $("vGo"); if (go) go.onclick = () => vRun();
+  const mg = $("vMerge"); if (mg) mg.onclick = async () => { mg.disabled = true; const r = await call("vgen", { action: "merge", id: p.id }); if (r.error) { mg.disabled = false; return toast(vErr(r)); } vBalance(); vRender(r.project); };
+  $("vProj").querySelectorAll("[data-redo]").forEach((b) => b.onclick = () => vRun(+b.dataset.redo));
+  if (p.shots.some((s) => s.status === "running") || p.merge?.status === "running") vTimer = setTimeout(() => vOpen(p.id), 10000);
+}
+function vCollect() {
+  return [...$("vProj").querySelectorAll("[data-shot]")].map((el) => ({ n: +el.dataset.shot, prompt: el.querySelector(".vs-prompt").value, line: el.querySelector(".vs-line").value, sec: +el.querySelector(".vs-sec").value, use_ref: !!el.querySelector(".vs-ref")?.checked }));
+}
+async function vRun(n) {
+  const msg = $("vPMsg"); if (msg) msg.textContent = "جارٍ الإرسال…";
+  const s = await call("vgen", { action: "save", id: vCur.id, shots: vCollect() });
+  if (s.error) return toast(vErr(s));
+  const r = await call("vgen", { action: "render", id: vCur.id, n });
+  if (r.error) { if (msg) msg.textContent = vErr(r); return; }
+  vBalance(); vRender(r.project); vProjects();
+}
+// admin: fal key + credit orders
+$("saveFal").onclick = async () => {
+  const v = $("falKey").value.trim(); if (v.length < 20) return toast("المفتاح قصير — تأكد أنك نسخته كاملًا");
+  const { error } = await sb.rpc("dm_set_setting", { k: "fal_key", v });
+  $("falKey").value = ""; toast(error ? "خطأ: " + error.message : "تم حفظ مفتاح fal.ai ✅");
+};
+async function loadCreditAdmin() {
+  const [{ data: orders }, { data: profs }] = await Promise.all([
+    sb.from("dm_credit_orders").select("*").order("created_at", { ascending: false }).limit(100),
+    sb.from("dm_profiles").select("user_id, email")]);
+  const mail = Object.fromEntries((profs || []).map((p) => [p.user_id, p.email]));
+  const rows = await Promise.all((orders || []).map(async (o) => {
+    const { data: u } = await sb.storage.from("receipts").createSignedUrl(o.receipt_path, 3600);
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row"><b>${PAYST[o.status]}</b><span class="ltr">${esc(mail[o.user_id] || "")}</span><span>${o.credits} نقطة · ${o.amount_dzd.toLocaleString("fr-FR")} دج</span><div class="spacer"></div>
+      ${u?.signedUrl ? `<a class="btn ghost small" target="_blank" href="${u.signedUrl}">الوصل</a>` : ""}
+      ${o.status === "pending" ? `<button class="btn small" data-cok="${o.id}">قبول</button><button class="btn danger small" data-cno="${o.id}">رفض</button>` : ""}</div><div class="hint">${fmt(o.created_at)}</div></div>`;
+  }));
+  $("creditRows").innerHTML = rows.join("") || "لا طلبات.";
+}
+$("creditRows").onclick = async (e) => {
+  const ok = e.target.dataset.cok, no = e.target.dataset.cno; if (!ok && !no) return;
+  const why = no ? prompt("سبب الرفض (يراه المشتري):") || "" : null;
+  const { error } = await sb.rpc("dm_decide_credit_order", { oid: ok || no, approve: !!ok, why });
+  toast(error ? "خطأ: " + error.message : ok ? "✅ أُضيفت النقاط" : "تم الرفض"); loadCreditAdmin();
+};
+
 // ---------- publishing ----------
 const PST = { scheduled: "⏰ مجدول", processing: "⏳ يُعالج في إنستغرام", published: "✅ نُشر", error: "❌ خطأ", canceled: "ملغى" };
 const PERR = (m) => /permission|scope|OAuthException|not authorized|#10|#200/i.test(m || "") ? "الصلاحية غير مفعّلة — اضغط «حدّث صلاحيات إنستغرام»." : (m || "");
@@ -572,6 +745,7 @@ $("saveSecret").onclick = async () => {
 async function loadAdmin() {
   loadSecretStatus();
   loadPayAdmin();
+  loadCreditAdmin();
   const [{ data: profs }, { data: plans }] = await Promise.all([sb.from("dm_profiles").select("*").order("created_at", { ascending: false }), sb.from("dm_plans").select("*").order("price_dzd")]);
   $("adminRows").innerHTML = (profs || []).map((p) => `<tr data-u="${p.user_id}"><td class="ltr">${esc(p.email)}</td><td>${esc(p.full_name)}</td>
     <td><select class="pp">${plans.map((x) => `<option value="${x.id}" ${x.id === p.plan ? "selected" : ""}>${x.name}</option>`).join("")}</select></td>
