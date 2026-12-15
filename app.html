@@ -174,41 +174,62 @@
 
 <!-- editor -->
 <div class="modal" id="editor">
-  <div class="card">
-    <div class="row"><h2 style="margin:0" id="edTitle">أتمتة جديدة</h2><div class="spacer"></div><button class="btn ghost small" id="edClose">✕</button></div>
-    <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);margin-top:8px">
+  <div class="card ed">
+    <div class="row edhead"><h2 style="margin:0" id="edTitle">أتمتة جديدة</h2><div class="spacer"></div><button class="btn ghost small" id="edClose">✕ إغلاق</button></div>
+    <div class="edgrid">
       <div>
-        <label>اسم الأتمتة</label><input id="f_name" placeholder="مثال: مجلة الأقمار">
-        <label>على أي منشور؟</label>
-        <div class="media-grid" id="mediaGrid"><div class="all sel" data-id="">كل المنشورات والريلز</div></div>
-        <div class="hint" id="mediaHint">اختر منشورًا محددًا أو اترك «كل المنشورات».</div>
+        <div class="step"><div class="sn">1</div><div class="sb">
+          <h4>الاسم والمنشور</h4>
+          <label>اسم الأتمتة (لك فقط، لا يراه أحد)</label><input id="f_name" placeholder="مثال: رابط المنصة">
+          <label>على أي منشور تعمل؟</label>
+          <div class="media-grid" id="mediaGrid"><div class="all sel" data-id="">كل المنشورات والريلز</div></div>
+          <div class="hint" id="mediaHint">اختر منشورًا محددًا أو اترك «كل المنشورات».</div>
+        </div></div>
 
-        <label>الكلمات المفتاحية</label><input id="f_keywords" placeholder="أقمار، اقمار، رابط">
-        <div class="hint">افصل بينها بفاصلة. لا يهم الشكل: أقمار = اقمار. اتركها فارغة واختر «أي تعليق» لتعمل مع كل التعليقات.</div>
-        <div class="row" style="margin-top:6px">
-          <select id="f_mode" style="width:auto"><option value="contains">التعليق يحتوي الكلمة</option><option value="exact">التعليق هو الكلمة فقط</option><option value="any">أي تعليق</option></select>
-          <label class="row" style="margin:0;font-weight:400"><span class="switch"><input type="checkbox" id="f_dm"><span></span></span> تعمل أيضًا إذا أُرسلت الكلمة في الخاص</label>
-        </div>
+        <div class="step"><div class="sn">2</div><div class="sb">
+          <h4>الكلمة التي يكتبها المتابع في التعليق</h4>
+          <input id="f_keywords" placeholder="مثال: براح، رابط">
+          <div class="hint">يمكن وضع أكثر من كلمة، افصل بينها بفاصلة.</div>
+          <select id="f_mode" style="margin-top:8px"><option value="contains">التعليق يحتوي الكلمة</option><option value="exact">التعليق هو الكلمة فقط</option><option value="any">أي تعليق (بدون كلمة)</option></select>
+          <label class="row" style="font-weight:400"><span class="switch"><input type="checkbox" id="f_dm"><span></span></span> تعمل أيضًا إذا أرسل الكلمة في الخاص</label>
+        </div></div>
 
-        <label>ردود علنية تحت التعليق (اختياري)</label><textarea id="f_public" placeholder="أرسلنا لك الرابط في الخاص 📩&#10;تفقد رسائلك 🎁"></textarea>
-        <div class="hint">سطر لكل رد؛ يُختار واحد عشوائيًا في كل مرة.</div>
+        <div class="step"><div class="sn">3</div><div class="sb">
+          <h4>الرد العلني تحت التعليق</h4>
+          <textarea id="f_public" rows="3" placeholder="أرسلنا لك الرابط في الخاص 📩"></textarea>
+          <div class="hint">اكتب كل رد في سطر. يُختار واحد منها عشوائيًا. اتركه فارغًا إن لم ترد ردًا علنيًا.</div>
+          <div class="mini" id="pv_comment"></div>
+        </div></div>
 
-        <label>الرسالة الأولى في الخاص</label><textarea id="f_open"></textarea>
-        <label>نص الزر</label><input id="f_openBtn" maxlength="20">
+        <div class="step"><div class="sn">4</div><div class="sb">
+          <h4>الرسالة الأولى في الخاص</h4>
+          <textarea id="f_open" rows="2"></textarea>
+          <label>الكلمة على الزر <span class="cnt" id="c_openBtn"></span></label><input id="f_openBtn" maxlength="20" placeholder="أرسل لي الرابط">
+          <div class="hint">كلمتان أو ثلاث فقط. الضغط على الزر يفتح المحادثة ويسمح بإرسال الرابط.</div>
+          <div class="mini dm" id="pv_open"></div>
+        </div></div>
 
-        <div class="row" style="margin-top:14px"><span class="switch"><input type="checkbox" id="f_follow"><span></span></span><b>اشترط أن يتابعك قبل إرسال الرابط</b></div>
-        <div id="followBox">
-          <label>رسالة لمن لا يتابعك</label><textarea id="f_followMsg"></textarea>
-          <label>نص زر «تابعت»</label><input id="f_followBtn" maxlength="20">
-        </div>
+        <div class="step"><div class="sn">5</div><div class="sb">
+          <h4><label class="row" style="margin:0"><span class="switch"><input type="checkbox" id="f_follow"><span></span></span> اشترط أن يتابعك قبل الرابط</label></h4>
+          <div id="followBox">
+            <label>رسالة لمن لا يتابعك</label><textarea id="f_followMsg" rows="2"></textarea>
+            <label>الكلمة على الزر <span class="cnt" id="c_followBtn"></span></label><input id="f_followBtn" maxlength="20" placeholder="تابعت ✅">
+            <div class="mini dm" id="pv_follow"></div>
+          </div>
+        </div></div>
 
-        <label>رسالة الرابط</label><textarea id="f_linkMsg"></textarea>
-        <label>الرابط</label><input id="f_url" class="ltr" placeholder="https://drive.google.com/...">
-        <label>نص زر الرابط</label><input id="f_linkBtn" maxlength="20">
-        <div class="row" style="margin-top:18px"><button class="btn" id="edSave">حفظ</button><button class="btn danger small" id="edDelete" style="display:none">حذف</button><span class="muted" id="edMsg"></span></div>
+        <div class="step"><div class="sn">6</div><div class="sb">
+          <h4>رسالة الرابط</h4>
+          <textarea id="f_linkMsg" rows="2" placeholder="تفضّل الرابط 👇"></textarea>
+          <label>الرابط (يبدأ بـ https://)</label><input id="f_url" class="ltr" placeholder="https://berrah.app">
+          <label>الكلمة على زر الرابط <span class="cnt" id="c_linkBtn"></span></label><input id="f_linkBtn" maxlength="20" placeholder="افتح المنصة 📚">
+          <div class="hint">لا تكتب الرسالة هنا، فقط كلمتين تظهران على الزر.</div>
+          <div class="mini dm" id="pv_link"></div>
+        </div></div>
       </div>
-      <div><div class="phone" id="preview"></div></div>
+      <div class="sidepv"><div class="phone" id="preview"></div></div>
     </div>
+    <div class="savebar"><button class="btn" id="edSave">💾 حفظ</button><button class="btn danger small" id="edDelete" style="display:none">حذف</button><span class="muted" id="edMsg"></span></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -807,16 +828,29 @@ function readForm() {
   });
 }
 
+function pvComment(kw, reply) {
+  const me = account?.username || "حسابك";
+  return `<div class="igc"><div class="av">👤</div><div><b>تلميذ</b> ${esc(kw)}<div class="t">الآن · رد</div></div></div>` +
+    (reply ? `<div class="igc rep"><div class="av me">⚡</div><div><b class="ltr">${esc(me)}</b> ${esc(reply)}<div class="t">الآن</div></div></div>` : `<div class="muted" style="font-size:12px;margin-top:6px">لا يوجد رد علني</div>`);
+}
+const bub = (msg, btn) => `<div class="bubble">${esc(msg || "…")}${btn ? `<span class="b">${esc(btn)}</span>` : ""}</div>`;
 function preview() {
   readForm(); $("followBox").style.display = editing.require_follow ? "" : "none";
-  const kw = editing.keywords[0] || "رابط";
-  $("preview").innerHTML = `<div class="muted" style="font-size:12px;text-align:center">معاينة الرسائل</div>
-    <div class="bubble me">${esc(kw)}</div><div class="muted" style="font-size:11px;text-align:left">↑ تعليق على المنشور</div>
-    <div class="bubble">${esc(editing.opening_message)}<span class="b">${esc(editing.opening_button)}</span></div>
-    ${editing.require_follow ? `<div class="bubble">${esc(editing.follow_message)}<span class="b">${esc(editing.follow_button)}</span></div><div class="muted" style="font-size:11px">↑ فقط لمن لا يتابعك</div>` : ""}
-    <div class="bubble">${esc(editing.link_message)}${editing.link_url ? `<span class="b">${esc(editing.link_button)} ↗</span>` : ""}</div>`;
+  const kw = editing.match_mode === "any" ? "تعليق" : (editing.keywords[0] || "الكلمة");
+  const reply = editing.public_replies[0] || "";
+  [["openBtn", 20], ["followBtn", 20], ["linkBtn", 20]].forEach(([k, n]) => { const v = $("f_" + k).value; $("c_" + k).textContent = `(${[...v].length}/${n})`; });
+  $("pv_comment").innerHTML = `<div class="pvt">👁 هكذا يظهر تحت المنشور</div>` + pvComment(kw, reply);
+  $("pv_open").innerHTML = `<div class="pvt">👁 هكذا تصل في الخاص</div>` + bub(editing.opening_message, editing.opening_button);
+  $("pv_follow").innerHTML = `<div class="pvt">👁 فقط لمن لا يتابعك</div>` + bub(editing.follow_message, editing.follow_button);
+  $("pv_link").innerHTML = `<div class="pvt">👁 الرسالة الأخيرة</div>` + bub(editing.link_message, editing.link_url ? editing.link_button + " ↗" : "") + (editing.link_url ? "" : `<div class="warnx">⚠️ لم تضع الرابط بعد</div>`);
+  $("preview").innerHTML = `<div class="pvt" style="text-align:center">معاينة كاملة</div>
+    <div class="pvs">📝 التعليق</div>${pvComment(kw, reply)}
+    <div class="pvs">✉️ الخاص</div>${bub(editing.opening_message, editing.opening_button)}
+    <div class="bubble me">${esc(editing.opening_button)}</div>
+    ${editing.require_follow ? bub(editing.follow_message, editing.follow_button) + `<div class="muted" style="font-size:11px">↑ فقط لمن لا يتابعك</div>` : ""}
+    ${bub(editing.link_message, editing.link_url ? editing.link_button + " ↗" : "")}`;
 }
-document.querySelectorAll("#editor input, #editor textarea, #editor select").forEach((el) => el.addEventListener("input", preview));
+document.querySelectorAll("#editor input, #editor textarea, #editor select").forEach((el) => { el.addEventListener("input", preview); el.addEventListener("change", preview); });
 
 $("newAuto").onclick = () => openEditor(null);
 $("edClose").onclick = () => $("editor").classList.remove("on");
