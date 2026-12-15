@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>لوحة التحكم — Berrah DM</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="wrap">
@@ -779,9 +779,9 @@ async function loadAdmin() {
   loadPayAdmin();
   loadCreditAdmin();
   const [{ data: profs }, { data: plans }] = await Promise.all([sb.from("dm_profiles").select("*").order("created_at", { ascending: false }), sb.from("dm_plans").select("*").order("price_dzd")]);
-  $("adminRows").innerHTML = (profs || []).map((p) => `<tr data-u="${p.user_id}"><td class="ltr">${esc(p.email)}</td><td>${esc(p.full_name)}</td>
-    <td><select class="pp">${plans.map((x) => `<option value="${x.id}" ${x.id === p.plan ? "selected" : ""}>${x.name}</option>`).join("")}</select></td>
-    <td><input type="date" class="pe" value="${p.plan_expires_at ? p.plan_expires_at.slice(0, 10) : ""}"></td>
+  $("adminRows").innerHTML = (profs || []).map((p) => `<tr data-u="${p.user_id}"><td class="ltr" data-l="البريد">${esc(p.email)}</td><td data-l="الاسم">${esc(p.full_name)}</td>
+    <td data-l="الخطة"><select class="pp">${plans.map((x) => `<option value="${x.id}" ${x.id === p.plan ? "selected" : ""}>${x.name}</option>`).join("")}</select></td>
+    <td data-l="تنتهي في"><input type="date" class="pe" value="${p.plan_expires_at ? p.plan_expires_at.slice(0, 10) : ""}"></td>
     <td><button class="btn small">حفظ</button></td></tr>`).join("");
   document.querySelectorAll("#adminRows tr").forEach((tr) => tr.querySelector("button").onclick = async () => {
     const d = tr.querySelector(".pe").value;
