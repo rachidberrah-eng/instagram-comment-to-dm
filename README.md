@@ -34,7 +34,7 @@
 3. في **Edge Functions → Secrets** أضف:
    - `IG_APP_ID` و`IG_APP_SECRET`: معرف تطبيق Instagram وسرّه (من Meta for Developers → Instagram → API setup with Instagram login).
    - `IG_VERIFY_TOKEN`: أي نص عشوائي تختاره.
-   - `APP_URL`: رابط الموقع، مثلًا `https://berrah-instaa.netlify.app`.
+   - `APP_URL`: رابط الموقع (الافتراضي: https://rachidberrah-eng.github.io/instagram-comment-to-dm).
 4. **Authentication → URL Configuration**: Site URL = رابط الموقع، وأضف `…/app.html` إلى Redirect URLs.
 5. اجعل نفسك مديرًا: `update dm_profiles set is_admin = true where email = 'بريدك';`
 

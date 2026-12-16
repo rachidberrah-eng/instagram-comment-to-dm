@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>لوحة التحكم — Berrah DM</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div class="wrap">
@@ -16,12 +16,19 @@
   <div class="grid g3" style="margin-bottom:14px">
     <div class="card"><div class="muted">جهات الاتصال هذا الشهر</div><div class="stat" id="usageNum">0</div><div class="bar"><i id="usageBar" style="width:0"></i></div><div class="hint" id="usageHint"></div></div>
     <div class="card"><div class="muted">روابط أُرسلت</div><div class="stat" id="linksNum">0</div><div class="hint">منذ البداية</div></div>
-    <div class="card"><div class="muted">حساب إنستغرام</div><div id="accBox" class="row" style="margin-top:6px"></div></div>
+    <div class="card"><div class="muted">حساب إنستغرام</div><div id="accBox" class="row" style="margin-top:6px"></div>
+      <div class="muted" style="margin-top:10px">صفحة فيسبوك</div><div id="fbBox" style="margin-top:6px"></div>
+      <div class="muted" style="margin-top:10px">واتساب</div><div id="waBox" style="margin-top:6px"></div></div>
   </div>
 
   <div class="tabs" id="tabs">
     <button class="on" data-t="autos">الأتمتات</button>
+    <button data-t="inbox">💬 الرسائل <span class="pill warn" id="inboxBadge" style="display:none"></span></button>
+    <button data-t="ai">🤖 المساعد الذكي</button>
+    <button data-t="publish">📅 النشر والجدولة</button>
+    <button data-t="video">🎬 فيديو بالذكاء الاصطناعي</button>
     <button data-t="contacts">جهات الاتصال</button>
+    <button data-t="billing">💳 الاشتراك</button>
     <button data-t="activity">النشاط</button>
     <button data-t="admin" id="adminTab" style="display:none">الإدارة</button>
   </div>
@@ -30,49 +37,210 @@
     <div class="row" style="margin-bottom:12px"><h2 style="margin:0">الأتمتات</h2><div class="spacer"></div><button class="btn" id="newAuto">+ أتمتة جديدة</button></div>
     <div class="grid g2" id="autoList"></div>
   </section>
+  <section id="t-inbox" style="display:none">
+    <div class="grid g2" style="grid-template-columns:minmax(220px,1fr) 2fr">
+      <div class="card" style="max-height:70vh;overflow:auto"><div class="row"><b>المحادثات</b><div class="spacer"></div><button class="btn ghost small" id="ibRefresh">تحديث</button></div>
+        <div class="row" style="margin:8px 0"><label class="row" style="font-weight:400;margin:0"><input type="checkbox" id="ibHuman" style="width:auto"> تحتاج ردًّا منك فقط</label></div>
+        <div id="ibList"></div></div>
+      <div class="card" style="display:flex;flex-direction:column;max-height:70vh">
+        <div class="row"><b id="ibTitle">اختر محادثة</b><div class="spacer"></div><button class="btn ghost small" id="ibResolve" style="display:none">تمّ ✅</button><button class="btn ghost small" id="ibResume" style="display:none">أعد تشغيل المساعد</button></div>
+        <div id="ibThread" style="flex:1;overflow:auto;padding:8px 0"></div>
+        <div class="row" id="ibComposer" style="display:none"><textarea id="ibText" rows="2" style="flex:1" placeholder="اكتب ردّك…"></textarea><button class="btn" id="ibSend">إرسال</button></div>
+        <div class="hint">يمكن الرد مجانًا خلال 24 ساعة من آخر رسالة للشخص (قاعدة Meta). عندما ترد بنفسك يتوقف المساعد مع هذا الشخص 12 ساعة.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-ai" style="display:none">
+    <div class="grid g2">
+      <div class="card">
+        <div class="row"><h2 style="margin:0">المساعد الذكي</h2><div class="spacer"></div><label class="row" style="margin:0;font-weight:400"><span class="switch"><input type="checkbox" id="aiOn"><span></span></span> مفعّل</label></div>
+        <div class="hint">يرد تلقائيًا بالفصحى على الرسائل الخاصة التي لا تطابق أي كلمة مفتاحية، اعتمادًا على المعلومات التي تكتبها هنا فقط. إن لم يجد الجواب يقول إنك سترد بنفسك، ويضع المحادثة في «تحتاج ردًّا منك».</div>
+        <label>الحساب</label><select id="aiAcc"></select>
+        <div class="hint" style="margin-top:8px">املأ الخانات التي تخصّك فقط واترك الباقي فارغًا. المساعد لن يقول شيئًا غير مكتوب هنا. <button class="btn ghost small" id="aiExample" type="button">املأ بمثال</button></div>
+        <div id="aiForm"></div>
+        <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">متقدم: النص الكامل الذي يقرؤه المساعد</summary>
+          <textarea id="aiKnow" rows="10" style="margin-top:6px"></textarea>
+          <div class="hint">يُبنى تلقائيًا من الخانات أعلاه. يمكنك تعديله يدويًا؛ إن عدّلت الخانات بعدها سيُعاد بناؤه.</div></details>
+        <label>كلمات تحوّل المحادثة إليك مباشرة</label><input id="aiHand" placeholder="إنسان، موظف، الأستاذ">
+        <div class="row" style="margin-top:12px"><button class="btn" id="aiSave">حفظ</button><span class="muted" id="aiMsg"></span></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">جرّب المساعد</h3>
+        <div class="hint">اكتب سؤالًا كما سيكتبه تلميذ، وشاهد الرد قبل التفعيل. لا يُرسل شيء.</div>
+        <textarea id="aiQ" rows="3" placeholder="شحال سعر الدروس؟ / متى تبدأ الحصص؟"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="aiTry">جرّب</button></div>
+        <div class="phone" id="aiA" style="margin-top:10px;min-height:80px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-publish" style="display:none">
+    <div class="grid g2">
+      <div class="card">
+        <h3 style="margin-top:0">ريل جديد</h3>
+        <label>الفيديو (MP4، عمودي 9:16، حتى 100 ميغابايت)</label>
+        <input type="file" id="pbFile" accept="video/mp4,video/quicktime">
+        <label>النص (Caption)</label>
+        <textarea id="pbCaption" rows="6" placeholder="النص والهاشتاغات… مثال: علّق «سقوط» وتصلك المجلة في الخاص"></textarea>
+        <label>موعد النشر</label>
+        <div class="row"><input type="datetime-local" id="pbWhen" style="flex:1"><button class="btn ghost small" id="pbNow">الآن</button><button class="btn ghost small" id="pb20">اليوم 20:00</button></div>
+        <div class="hint">اتركه فارغًا للنشر فورًا. التوقيت حسب ساعة جهازك.</div>
+        <label class="row" style="font-weight:400"><input type="checkbox" id="pbFeed" checked style="width:auto"> يظهر أيضًا في شبكة المنشورات (Feed)</label>
+        <div class="row" style="margin-top:12px"><button class="btn" id="pbGo">جدولة / نشر</button></div>
+        <div class="hint" id="pbMsg"></div>
+        <div class="bar" style="margin-top:8px"><i id="pbBar" style="width:0"></i></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">المنشورات</h3>
+        <div class="hint">يفحص النظام المواعيد كل 5 دقائق وينشر تلقائيًا. يحتاج Instagram بضع دقائق لمعالجة الفيديو.</div>
+        <div id="pbList" style="margin-top:8px"></div>
+        <div class="hint" style="margin-top:10px">إن ظهر خطأ صلاحية: <button class="btn ghost small" id="pbReconnect">حدّث صلاحيات إنستغرام</button></div>
+      </div>
+    </div>
+  </section>
+  <section id="t-video" style="display:none">
+    <div class="grid g2">
+      <div class="card">
+        <h2 style="margin-top:0">🎬 استوديو الفيديو بالذكاء الاصطناعي</h2>
+        <div class="row"><div class="stat" id="vBal">—</div><span class="muted">نقطة في رصيدك</span><div class="spacer"></div><button class="btn ghost small" id="vBuyOpen">شراء نقاط</button></div>
+        <label>فكرة الفيديو (بالعربية أو بأي لغة)</label>
+        <textarea id="vIdea" rows="4" placeholder="مثال: إعلان 30 ثانية لمحل حلويات في برج بوعريريج: الحلويات تخرج من الفرن، زبائن سعداء، وفي النهاية واجهة المحل ليلًا."></textarea>
+        <div class="grid g2">
+          <div><label>النموذج</label><select id="vModel"></select></div>
+          <div><label>عدد اللقطات</label><select id="vShots"><option>1</option><option>2</option><option selected>4</option><option>5</option><option>6</option><option>8</option></select></div>
+          <div><label>المقاس</label><select id="vAspect"><option value="9:16">عمودي 9:16 (ريلز)</option><option value="16:9">أفقي 16:9 (يوتيوب)</option><option value="1:1">مربع 1:1</option></select></div>
+          <div><label>صورة مرجعية (اختياري: منتج، شخصية، محل)</label><input type="file" id="vRef" accept="image/jpeg,image/png,image/webp"></div>
+        </div>
+        <div class="hint" id="vModelNote"></div>
+        <div class="row" style="margin-top:10px"><button class="btn" id="vPlan">اقترح اللقطات ✨ (مجانًا)</button><span class="muted" id="vMsg"></span></div>
+        <div class="hint">الخطوة 1: يقسّم الذكاء الاصطناعي فكرتك إلى لقطات قصيرة يمكنك تعديلها. الخطوة 2: تولّد اللقطات بالنقاط. الخطوة 3: تُدمج في فيديو واحد. إن فشلت لقطة تُرجع نقاطها تلقائيًا.</div>
+      </div>
+      <div class="card"><h3 style="margin-top:0">مشاريعي</h3><div id="vList" class="muted">…</div></div>
+    </div>
+    <div class="card" id="vBuy" style="display:none;margin-top:14px">
+      <h3 style="margin-top:0">شراء نقاط — الدفع بالدينار</h3>
+      <select id="vPack"></select>
+      <div class="card" style="background:#ffffff;color:#111111;font-weight:600;font-size:15px;line-height:1.8;white-space:pre-wrap;margin-top:8px" id="vInstr">…</div>
+      <label>صورة وصل الدفع</label><input type="file" id="vRcpt" accept="image/*,application/pdf">
+      <div class="row" style="margin-top:8px"><button class="btn" id="vBuySend">إرسال الوصل</button><span class="muted" id="vBuyMsg"></span></div>
+      <div id="vOrders" style="margin-top:10px"></div>
+    </div>
+    <div class="card" id="vProj" style="display:none;margin-top:14px"></div>
+  </section>
+
+  <section id="t-billing" style="display:none">
+    <div class="grid g2">
+      <div class="card">
+        <h2 style="margin-top:0">رقّ اشتراكك — الدفع بالدينار</h2>
+        <label>الخطة</label><select id="bPlan"></select>
+        <label>المدة</label><select id="bMonths"><option value="1">شهر</option><option value="3">3 أشهر</option><option value="6">6 أشهر</option><option value="12">سنة</option></select>
+        <div class="stat" id="bTotal" style="margin:10px 0">—</div>
+        <div class="card" style="background:#ffffff;color:#111111;font-weight:600;font-size:15px;line-height:1.8;white-space:pre-wrap" id="bInstr">…</div>
+        <a id="bImgLink" target="_blank" style="display:none"><img id="bImg" alt="مثال ملء صك الحوالة البريدية CCP" style="width:100%;border-radius:10px;margin-top:8px;border:1px solid var(--line)"></a>
+        <div class="warnx" id="bImgNote" style="display:none">⚠️ المبلغ المكتوب في الصورة مثال فقط. اكتب في الصك «المبلغ المطلوب» الظاهر أعلاه.</div>
+        <label style="margin-top:10px">صورة وصل الدفع (BaridiMob أو CCP أو CIB)</label>
+        <input type="file" id="bFile" accept="image/*,application/pdf">
+        <div class="row" style="margin-top:10px"><button class="btn" id="bSend">إرسال الوصل</button><span class="muted" id="bMsg"></span></div>
+        <div class="hint">يُفعَّل اشتراكك بعد مراجعة الوصل (عادة في نفس اليوم).</div>
+      </div>
+      <div class="card"><h3 style="margin-top:0">مدفوعاتي</h3><div id="bList"></div></div>
+    </div>
+  </section>
+
   <section id="t-contacts" style="display:none"><div class="card"><table><thead><tr><th>المستخدم</th><th>يتابعك؟</th><th>أول تفاعل</th><th>آخر تفاعل</th></tr></thead><tbody id="contactRows"></tbody></table></div></section>
   <section id="t-activity" style="display:none"><div class="card"><table><thead><tr><th>الوقت</th><th>الحدث</th><th>الأتمتة</th><th>التفاصيل</th></tr></thead><tbody id="eventRows"></tbody></table></div></section>
-  <section id="t-admin" style="display:none"><div class="card"><table><thead><tr><th>البريد</th><th>الاسم</th><th>الخطة</th><th>تنتهي في</th><th></th></tr></thead><tbody id="adminRows"></tbody></table></div></section>
+  <section id="t-admin" style="display:none">
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-top:0">مفتاح تطبيق إنستغرام (Instagram App Secret)</h3>
+      <p class="muted" style="margin:0">من Meta for Developers ← CommentBot ← Cas d’utilisation ← API Instagram ← «Configuration de l’API avec la connexion Instagram» ← «Clé secrète Instagram» ← Afficher، ثم انسخه هنا.</p>
+      <div class="row" style="margin-top:10px"><input id="appSecret" type="password" class="ltr" placeholder="الصق المفتاح هنا" style="flex:1" autocomplete="off"><button class="btn" id="saveSecret">حفظ</button></div>
+      <div class="hint" id="secretStatus"></div>
+      <h3>مفتاح تطبيق فيسبوك (Facebook App Secret)</h3>
+      <p class="muted" style="margin:0">من Meta for Developers ← CommentBot ← Paramètres de l’app ← Général ← «Clé secrète» ← Afficher. (يختلف عن مفتاح إنستغرام)</p>
+      <div class="row" style="margin-top:10px"><input id="fbSecret" type="password" class="ltr" placeholder="الصق مفتاح فيسبوك هنا" style="flex:1" autocomplete="off"><button class="btn" id="saveFbSecret">حفظ</button></div>
+      <div class="hint" id="fbSecretStatus"></div>
+    </div>
+    <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">مفتاح fal.ai (توليد الفيديو)</h3>
+      <p class="muted" style="margin:0">من fal.ai ← Dashboard ← API Keys ← Create key، ثم الصقه هنا. لا ترسله في المحادثة.</p>
+      <div class="row" style="margin-top:10px"><input id="falKey" type="password" class="ltr" placeholder="fal key" style="flex:1" autocomplete="off"><button class="btn" id="saveFal">حفظ</button></div></div>
+    <div class="card"><h3 style="margin-top:0">طلبات شراء النقاط</h3><div id="creditRows" class="muted">…</div></div>
+    <div class="card"><h3 style="margin-top:0">وصولات الدفع</h3><div id="payRows" class="muted">…</div></div>
+    <div class="card"><h3 style="margin-top:0">تعليمات الدفع التي يراها المشتركون</h3>
+      <div class="hint">اكتب هنا بنفسك رقم حساب BaridiMob أو CCP واسم صاحبه. لا ترسله في المحادثة.</div>
+      <textarea id="payInstr" rows="5"></textarea><button class="btn small" id="payInstrSave" style="margin-top:6px">حفظ</button></div>
+    <div class="card"><table><thead><tr><th>البريد</th><th>الاسم</th><th>الخطة</th><th>تنتهي في</th><th></th></tr></thead><tbody id="adminRows"></tbody></table></div></section>
   <footer><a href="privacy.html">سياسة الخصوصية</a> · <a href="terms.html">الشروط</a></footer>
 </div>
 
 <!-- editor -->
 <div class="modal" id="editor">
-  <div class="card">
-    <div class="row"><h2 style="margin:0" id="edTitle">أتمتة جديدة</h2><div class="spacer"></div><button class="btn ghost small" id="edClose">✕</button></div>
-    <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);margin-top:8px">
+  <div class="card ed">
+    <div class="row edhead"><h2 style="margin:0" id="edTitle">أتمتة جديدة</h2><div class="spacer"></div><button class="btn ghost small" id="edClose">✕ إغلاق</button></div>
+    <div class="edgrid">
       <div>
-        <label>اسم الأتمتة</label><input id="f_name" placeholder="مثال: مجلة الأقمار">
-        <label>على أي منشور؟</label>
-        <div class="media-grid" id="mediaGrid"><div class="all sel" data-id="">كل المنشورات والريلز</div></div>
-        <div class="hint" id="mediaHint">اختر منشورًا محددًا أو اترك «كل المنشورات».</div>
+        <div class="step"><div class="sn">1</div><div class="sb">
+          <h4>الاسم والمنشور</h4>
+          <label>اسم الأتمتة (لك فقط، لا يراه أحد)</label><input id="f_name" placeholder="مثال: رابط المنصة">
+          <label>على أي منشور تعمل؟</label>
+          <div class="media-grid" id="mediaGrid"><div class="all sel" data-id="">كل المنشورات والريلز</div></div>
+          <div class="hint" id="mediaHint">اختر منشورًا محددًا أو اترك «كل المنشورات».</div>
+        </div></div>
 
-        <label>الكلمات المفتاحية</label><input id="f_keywords" placeholder="أقمار، اقمار، رابط">
-        <div class="hint">افصل بينها بفاصلة. لا يهم الشكل: أقمار = اقمار. اتركها فارغة واختر «أي تعليق» لتعمل مع كل التعليقات.</div>
-        <div class="row" style="margin-top:6px">
-          <select id="f_mode" style="width:auto"><option value="contains">التعليق يحتوي الكلمة</option><option value="exact">التعليق هو الكلمة فقط</option><option value="any">أي تعليق</option></select>
-          <label class="row" style="margin:0;font-weight:400"><span class="switch"><input type="checkbox" id="f_dm"><span></span></span> تعمل أيضًا إذا أُرسلت الكلمة في الخاص</label>
-        </div>
+        <div class="step"><div class="sn">2</div><div class="sb">
+          <h4>متى ترسل الرابط؟</h4>
+          <div class="hint" style="margin:0 0 6px">اضغط على اختيار واحد:</div>
+          <div class="chips" id="modeChips">
+            <button type="button" data-m="any">💬 أي تعليق<small>بدون كلمة</small></button>
+            <button type="button" data-m="contains">🔑 تعليق فيه كلمة<small>مثل: «أريد براح»</small></button>
+            <button type="button" data-m="exact">🎯 الكلمة فقط<small>التعليق = الكلمة</small></button>
+          </div>
+          <input type="checkbox" id="f_any" hidden>
+          <select id="f_mode" hidden><option value="contains"></option><option value="exact"></option></select>
+          <div id="kwBox">
+            <label>اكتب الكلمة</label>
+            <input id="f_keywords" placeholder="مثال: براح، رابط">
+            <div class="hint">يمكن وضع أكثر من كلمة، افصل بينها بفاصلة.</div>
+          </div>
+          <label class="row" style="font-weight:400"><span class="switch"><input type="checkbox" id="f_dm"><span></span></span> تعمل أيضًا إذا أرسل الكلمة في الخاص</label>
+        </div></div>
 
-        <label>ردود علنية تحت التعليق (اختياري)</label><textarea id="f_public" placeholder="أرسلنا لك الرابط في الخاص 📩&#10;تفقد رسائلك 🎁"></textarea>
-        <div class="hint">سطر لكل رد؛ يُختار واحد عشوائيًا في كل مرة.</div>
+        <div class="step"><div class="sn">3</div><div class="sb">
+          <h4>الرد العلني تحت التعليق</h4>
+          <textarea id="f_public" rows="3" placeholder="أرسلنا لك الرابط في الخاص 📩"></textarea>
+          <div class="hint">اكتب كل رد في سطر. يُختار واحد منها عشوائيًا. اتركه فارغًا إن لم ترد ردًا علنيًا.</div>
+          <div class="mini" id="pv_comment"></div>
+        </div></div>
 
-        <label>الرسالة الأولى في الخاص</label><textarea id="f_open"></textarea>
-        <label>نص الزر</label><input id="f_openBtn" maxlength="20">
+        <div class="step"><div class="sn">4</div><div class="sb">
+          <h4>الرسالة الأولى في الخاص</h4>
+          <textarea id="f_open" rows="2"></textarea>
+          <label>الكلمة على الزر <span class="cnt" id="c_openBtn"></span></label><input id="f_openBtn" maxlength="20" placeholder="أرسل لي الرابط">
+          <div class="hint">كلمتان أو ثلاث فقط. الضغط على الزر يفتح المحادثة ويسمح بإرسال الرابط.</div>
+          <div class="mini dm" id="pv_open"></div>
+        </div></div>
 
-        <div class="row" style="margin-top:14px"><span class="switch"><input type="checkbox" id="f_follow"><span></span></span><b>اشترط أن يتابعك قبل إرسال الرابط</b></div>
-        <div id="followBox">
-          <label>رسالة لمن لا يتابعك</label><textarea id="f_followMsg"></textarea>
-          <label>نص زر «تابعت»</label><input id="f_followBtn" maxlength="20">
-        </div>
+        <div class="step"><div class="sn">5</div><div class="sb">
+          <h4><label class="row" style="margin:0"><span class="switch"><input type="checkbox" id="f_follow"><span></span></span> اشترط أن يتابعك قبل الرابط</label></h4>
+          <div id="followBox">
+            <label>رسالة لمن لا يتابعك</label><textarea id="f_followMsg" rows="2"></textarea>
+            <label>الكلمة على الزر <span class="cnt" id="c_followBtn"></span></label><input id="f_followBtn" maxlength="20" placeholder="تابعت ✅">
+            <div class="mini dm" id="pv_follow"></div>
+          </div>
+        </div></div>
 
-        <label>رسالة الرابط</label><textarea id="f_linkMsg"></textarea>
-        <label>الرابط</label><input id="f_url" class="ltr" placeholder="https://drive.google.com/...">
-        <label>نص زر الرابط</label><input id="f_linkBtn" maxlength="20">
-        <div class="row" style="margin-top:18px"><button class="btn" id="edSave">حفظ</button><button class="btn danger small" id="edDelete" style="display:none">حذف</button><span class="muted" id="edMsg"></span></div>
+        <div class="step"><div class="sn">6</div><div class="sb">
+          <h4>رسالة الرابط</h4>
+          <textarea id="f_linkMsg" rows="2" placeholder="تفضّل الرابط 👇"></textarea>
+          <label>الرابط (يبدأ بـ https://)</label><input id="f_url" class="ltr" placeholder="https://berrah.app">
+          <label>الكلمة على زر الرابط <span class="cnt" id="c_linkBtn"></span></label><input id="f_linkBtn" maxlength="20" placeholder="افتح المنصة 📚">
+          <div class="hint">لا تكتب الرسالة هنا، فقط كلمتين تظهران على الزر.</div>
+          <div class="mini dm" id="pv_link"></div>
+        </div></div>
       </div>
-      <div><div class="phone" id="preview"></div></div>
+      <div class="sidepv"><div class="phone" id="preview"></div></div>
     </div>
+    <div class="savebar"><button class="btn" id="edSave">💾 حفظ</button><button class="btn danger small" id="edDelete" style="display:none">حذف</button><span class="muted" id="edMsg"></span></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -87,7 +255,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", 3500); };
 const fmt = (d) => d ? new Date(d).toLocaleString("fr-DZ", { dateStyle: "short", timeStyle: "short" }) : "—";
-const KIND = { comment: "تعليق", opening_sent: "رسالة أولى", public_reply: "رد علني", follow_prompt: "طلب متابعة", link_sent: "أُرسل الرابط ✅", limit: "تجاوز حد الخطة ⚠️", error: "خطأ ❌" };
+const KIND = { ai_reply: "رد المساعد الذكي 🤖", comment: "تعليق", opening_sent: "رسالة أولى", public_reply: "رد علني", follow_prompt: "طلب متابعة", link_sent: "أُرسل الرابط ✅", limit: "تجاوز حد الخطة ⚠️", error: "خطأ ❌" };
 const ERR = { denied: "ألغيت الربط.", state: "انتهت صلاحية الطلب، أعد المحاولة.", exchange: "فشل الربط مع إنستغرام. تأكد أن الحساب احترافي (Business أو Creator).", taken: "هذا الحساب مربوط بمستخدم آخر.", missing: "رد غير مكتمل من إنستغرام." };
 
 let session, profile, plan, accounts = [], account = null, autos = [], media = [], editing = null, stats = {};
@@ -108,6 +276,8 @@ async function call(fn, body) {
   const q = new URLSearchParams(location.search);
   if (q.get("connected")) toast("تم ربط حساب إنستغرام ✅");
   if (q.get("ig_error")) toast(ERR[q.get("ig_error")] || "تعذر الربط");
+  if (q.get("fb_connected")) toast(`تم ربط ${q.get("fb_connected")} صفحة فيسبوك ✅`);
+  if (q.get("fb_error")) toast({ denied: "ألغيت ربط فيسبوك.", no_pages: "لا توجد صفحات فيسبوك تديرها بهذا الحساب.", exchange: "فشل ربط فيسبوك — تأكد من حفظ مفتاح تطبيق فيسبوك في الإدارة." }[q.get("fb_error")] || "تعذر ربط فيسبوك");
   if (q.size) history.replaceState(null, "", "app.html");
   $("who").textContent = session.user.email;
   await loadAll();
@@ -121,8 +291,10 @@ async function loadAll() {
   $("adminTab").style.display = profile?.is_admin ? "" : "none";
 
   ({ data: accounts } = await sb.from("dm_accounts").select("*").neq("status", "disconnected").order("connected_at"));
-  account = accounts?.[0] || null;
+  account = (accounts || []).find((a) => !a.platform || a.platform === "instagram") || null;
   renderAccount();
+  renderPages();
+  renderWa();
 
   const { data: usage } = await sb.from("dm_usage").select("*");
   const used = (usage || []).reduce((s, u) => s + (u.contacts_this_month || 0), 0);
@@ -133,6 +305,7 @@ async function loadAll() {
   $("usageBar").style.width = Math.min(100, used / lim * 100) + "%";
   $("usageHint").textContent = `من أصل ${lim.toLocaleString("fr-FR")} في خطتك` + (used >= lim ? " — وصلت للحد، رقّ خطتك" : "");
   await loadAutos();
+  loadThreads().catch(() => {});
 }
 
 function renderAccount() {
@@ -149,6 +322,29 @@ function renderAccount() {
   $("disc").onclick = async () => {
     if (!confirm("فصل الحساب يوقف كل الأتمتات. هل أنت متأكد؟")) return;
     await call("ig-api", { action: "disconnect", account_id: account.id }); toast("تم الفصل"); loadAll();
+  };
+}
+
+function renderPages() {
+  const pages = (accounts || []).filter((a) => a.platform === "facebook");
+  $("fbBox").innerHTML = (pages.map((p) => `<div class="row">${p.profile_picture_url ? `<img src="${esc(p.profile_picture_url)}" style="width:28px;height:28px;border-radius:50%">` : "📘"} <b>${esc(p.username)}</b> <span class="pill ok">متصلة</span></div>`).join("")
+    || '<div class="hint">نفس الكلمات تعمل على تعليقات صفحتك، ويصل الرابط في Messenger.</div>') +
+    `<button class="btn ghost small" id="fbConnect" style="margin-top:6px">${pages.length ? "إعادة ربط / إضافة صفحة" : "ربط صفحة فيسبوك"}</button>`;
+  $("fbConnect").onclick = async () => { const r = await call("fb-oauth"); if (r.url) location.href = r.url; else toast("تعذر بدء ربط فيسبوك"); };
+}
+
+function renderWa() {
+  const wa = (accounts || []).filter((a) => a.platform === "whatsapp");
+  $("waBox").innerHTML = wa.map((w) => `<div class="row">🟢 <b class="ltr">${esc(w.username)}</b> <span class="pill ok">متصل</span></div>`).join("") +
+    `<details style="margin-top:6px"><summary class="btn ghost small" style="display:inline-block">${wa.length ? "إضافة رقم آخر" : "ربط رقم واتساب"}</summary>
+     <div class="hint">من Meta ← WhatsApp ← API Setup انسخ المعرّفين، ومن «System users» أنشئ رمزًا دائمًا (Permanent token). الرمز سري: الصقه هنا فقط.</div>
+     <input id="waPid" class="ltr" placeholder="Phone number ID" style="margin-top:6px"><input id="waWaba" class="ltr" placeholder="WhatsApp Business Account ID" style="margin-top:6px">
+     <input id="waTok" type="password" class="ltr" placeholder="Permanent access token" autocomplete="off" style="margin-top:6px">
+     <button class="btn small" id="waGo" style="margin-top:6px">ربط</button></details>`;
+  $("waGo").onclick = async () => {
+    const r = await call("inbox", { action: "wa_connect", phone_number_id: $("waPid").value, waba_id: $("waWaba").value, token: $("waTok").value });
+    if (r.error) return toast(r.error === "bad_input" ? "تأكد من المعرّفين والرمز" : r.error === "taken" ? "هذا الرقم مربوط بمستخدم آخر" : "خطأ: " + r.error);
+    toast(`تم ربط واتساب ✅ ${r.number || ""}`); loadAll();
   };
 }
 
@@ -185,9 +381,363 @@ async function loadAutos() {
 // ---------- tabs ----------
 document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
-  ["autos", "contacts", "activity", "admin"].forEach((t) => $("t-" + t).style.display = t === b.dataset.t ? "" : "none");
-  ({ contacts: loadContacts, activity: loadActivity, admin: loadAdmin })[b.dataset.t]?.();
+  ["autos", "inbox", "ai", "publish", "video", "contacts", "billing", "activity", "admin"].forEach((t) => $("t-" + t).style.display = t === b.dataset.t ? "" : "none");
+  ({ billing: loadBilling, inbox: loadThreads, ai: loadAi, publish: loadPosts, video: loadVideo, contacts: loadContacts, activity: loadActivity, admin: loadAdmin })[b.dataset.t]?.();
 });
+
+// ---------- inbox ----------
+const PLAT = { facebook: "📘", instagram: "📸", whatsapp: "🟢", tiktok: "🎵" };
+const WHO = { user: "", auto: "🤖 أتمتة", ai: "✨ المساعد", human: "👤 أنت" };
+let threads = [], cur = null;
+const accById = (id) => (accounts || []).find((a) => a.id === id);
+async function loadThreads() {
+  const { data } = await sb.from("dm_threads").select("*").order("last_at", { ascending: false }).limit(300);
+  threads = data || [];
+  const n = threads.filter((t) => t.needs_human).length;
+  $("inboxBadge").style.display = n ? "" : "none"; $("inboxBadge").textContent = n;
+  const list = $("ibHuman").checked ? threads.filter((t) => t.needs_human) : threads;
+  $("ibList").innerHTML = list.map((t, i) => `<div data-i="${threads.indexOf(t)}" style="padding:8px;border-bottom:1px solid var(--line);cursor:pointer;${cur && cur.peer_id === t.peer_id && cur.account_id === t.account_id ? "background:rgba(255,255,255,.08)" : ""}">
+    <div class="row"><span>${PLAT[accById(t.account_id)?.platform || "instagram"] || "💬"}</span><b class="ltr">${t.username ? "@" + esc(t.username) : esc(t.peer_id.slice(-6))}</b>${t.needs_human ? '<span class="pill warn">ينتظرك</span>' : ""}<div class="spacer"></div><span class="muted" style="font-size:12px">${fmt(t.last_at)}</span></div>
+    <div class="muted" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t.last_direction === "out" ? "↩ " : ""}${esc(t.last_text)}</div></div>`).join("") || '<div class="muted">لا رسائل بعد.</div>';
+}
+$("ibList").onclick = (e) => { const d = e.target.closest("[data-i]"); if (d) openThread(threads[+d.dataset.i]); };
+$("ibRefresh").onclick = () => { loadThreads(); if (cur) openThread(cur); };
+$("ibHuman").onchange = loadThreads;
+async function openThread(t) {
+  cur = t;
+  $("ibTitle").textContent = (PLAT[accById(t.account_id)?.platform] || "") + " " + (t.username ? "@" + t.username : t.peer_id);
+  $("ibComposer").style.display = ""; $("ibResolve").style.display = t.needs_human ? "" : "none"; $("ibResume").style.display = "";
+  const { data } = await sb.from("dm_messages").select("*").eq("account_id", t.account_id).eq("peer_id", t.peer_id).order("created_at").limit(200);
+  $("ibThread").innerHTML = (data || []).map((m) => `<div style="display:flex;justify-content:${m.direction === "in" ? "flex-start" : "flex-end"};margin:4px 0">
+    <div style="max-width:80%;padding:8px 10px;border-radius:12px;white-space:pre-wrap;background:${m.direction === "in" ? "rgba(255,255,255,.08)" : m.sender === "ai" ? "rgba(168,85,247,.22)" : "rgba(34,197,94,.18)"}">
+    ${m.sender !== "user" ? `<div class="muted" style="font-size:11px">${WHO[m.sender] || ""}</div>` : ""}${esc(m.text)}<div class="muted" style="font-size:11px">${fmt(m.created_at)}</div></div></div>`).join("");
+  $("ibThread").scrollTop = 1e9;
+  loadThreads();
+}
+$("ibSend").onclick = async () => {
+  const text = $("ibText").value.trim(); if (!text || !cur) return;
+  $("ibSend").disabled = true;
+  const r = await call("inbox", { action: "send", account_id: cur.account_id, peer_id: cur.peer_id, text });
+  $("ibSend").disabled = false;
+  if (r.error) return toast(r.error === "window_closed" ? "مرّت أكثر من 24 ساعة على آخر رسالة منه — لا تسمح Meta بالرد الآن." : "خطأ: " + r.error);
+  $("ibText").value = ""; openThread(cur);
+};
+$("ibResolve").onclick = async () => { await call("inbox", { action: "resolve", account_id: cur.account_id, peer_id: cur.peer_id }); cur.needs_human = false; openThread(cur); };
+$("ibResume").onclick = async () => { await call("inbox", { action: "resume_ai", account_id: cur.account_id, peer_id: cur.peer_id }); toast("المساعد يرد على هذا الشخص من جديد"); };
+
+// ---------- AI assistant ----------
+const KNOW_TEMPLATE = `اسم الحساب: …
+ماذا نقدّم: …
+الأسعار: …
+المواعيد والأفواج: …
+العنوان: …
+رقم الهاتف / واتساب: …
+روابط مهمة: …
+أسئلة شائعة:
+- س: … ج: …`;
+async function loadAi() {
+  const accs = (accounts || []);
+  $("aiAcc").innerHTML = accs.map((a) => `<option value="${a.id}">${PLAT[a.platform || "instagram"] || ""} ${esc(a.username || a.ig_user_id)}</option>`).join("");
+  if (!accs.length) { $("aiMsg").textContent = "اربط حسابًا أولًا."; return; }
+  await showAi();
+}
+const AI_FIELDS = [
+  ["name", "1. اسم نشاطك", "مثال: مدرسة النور لدروس الدعم — سطيف", 1],
+  ["offer", "2. ماذا تقدّم؟", "مثال: دروس دعم في الرياضيات والفيزياء للسنة الثالثة ثانوي", 2],
+  ["prices", "3. الأسعار والعروض (سطر لكل سعر)", "مثال:\nالفوج العادي: 3000 دج للشهر\nالفوج الخاص: 8000 دج للشهر", 3],
+  ["times", "4. المواعيد والأفواج", "مثال:\nالفوج 1: السبت والثلاثاء 14:00–16:00\nالفوج 2: الجمعة 08:00–10:00", 3],
+  ["place", "5. العنوان أو رابط الموقع على Google Maps", "مثال: حي 500 مسكن قرب المسجد — https://maps.app.goo.gl/...", 1],
+  ["phone", "6. هاتف أو واتساب للتواصل (اختياري)", "مثال: 0555 00 00 00", 1],
+  ["links", "7. روابط مهمة (التسجيل، الموقع، المجلات…)", "مثال: التسجيل: https://...", 2],
+  ["faq", "8. أسئلة يطرحها الناس كثيرًا وأجوبتها", "مثال:\nهل يوجد درس تجريبي؟ نعم، الحصة الأولى مجانية.\nهل الدروس عن بعد؟ لا، حضوريًا فقط.", 4],
+  ["never", "9. ما لا يجب أن يجيب عنه المساعد (يحوّله إليك)", "مثال: التسجيل، الأماكن الشاغرة، التخفيضات", 1],
+];
+const AI_EXAMPLE = { name: "مدرسة النور لدروس الدعم — سطيف", offer: "دروس دعم في الرياضيات والفيزياء للسنة الثالثة ثانوي (كل الشعب)", prices: "الفوج العادي: 3000 دج للشهر\nالفوج الخاص: 8000 دج للشهر", times: "الفوج 1: السبت والثلاثاء 14:00–16:00\nالفوج 2: الجمعة 08:00–10:00", place: "حي 500 مسكن، قرب المسجد الكبير", phone: "", links: "", faq: "هل الحصة الأولى مجانية؟ نعم.\nهل الدروس عن بعد؟ لا، حضوريًا فقط.", never: "التسجيل والأماكن الشاغرة والتخفيضات" };
+function aiCompose(f) {
+  const L = [];
+  if (f.name) L.push("الحساب: " + f.name);
+  if (f.offer) L.push("ماذا نقدّم: " + f.offer);
+  if (f.prices) L.push("الأسعار:\n" + f.prices);
+  if (f.times) L.push("المواعيد والأفواج:\n" + f.times);
+  if (f.place) L.push("العنوان / الموقع: " + f.place + " (أعطه لمن يسأل عن المكان)");
+  if (f.phone) L.push("للتواصل: " + f.phone);
+  if (f.links) L.push("روابط مهمة:\n" + f.links);
+  if (f.faq) L.push("أسئلة شائعة:\n" + f.faq);
+  if (f.never) L.push("لا تجب عن هذه الأمور وحوّلها إلى صاحب الحساب: " + f.never);
+  return L.join("\n\n");
+}
+function aiReadForm() { return Object.fromEntries(AI_FIELDS.map(([k]) => [k, ($("ai_" + k)?.value || "").trim()])); }
+function aiFillForm(f) { AI_FIELDS.forEach(([k]) => { if ($("ai_" + k)) $("ai_" + k).value = f?.[k] || ""; }); }
+$("aiForm").innerHTML = AI_FIELDS.map(([k, label, ph, rows]) => `<label>${label}</label>${rows > 1 ? `<textarea id="ai_${k}" rows="${rows}" placeholder="${esc(ph)}"></textarea>` : `<input id="ai_${k}" placeholder="${esc(ph)}">`}`).join("");
+$("aiForm").oninput = () => { $("aiKnow").value = aiCompose(aiReadForm()); };
+$("aiExample").onclick = () => { if (Object.values(aiReadForm()).some(Boolean) && !confirm("سيستبدل المثال ما كتبته. متابعة؟")) return; aiFillForm(AI_EXAMPLE); $("aiKnow").value = aiCompose(AI_EXAMPLE); toast("هذا مثال فقط — غيّره بمعلوماتك الحقيقية"); };
+async function showAi() {
+  const { data } = await sb.from("dm_ai").select("*").eq("account_id", $("aiAcc").value).maybeSingle();
+  $("aiOn").checked = !!data?.enabled;
+  aiFillForm(data?.form || {});
+  $("aiKnow").value = data?.knowledge || "";
+  if (data?.knowledge && !Object.values(data?.form || {}).some(Boolean)) $("aiKnow").closest("details").open = true;
+  $("aiHand").value = (data?.handoff_keywords || ["إنسان", "موظف", "الأستاذ"]).join("، ");
+  $("aiMsg").textContent = "";
+}
+$("aiAcc").onchange = showAi;
+$("aiSave").onclick = async () => {
+  const form = aiReadForm();
+  if (!$("aiKnow").value.trim() && Object.values(form).some(Boolean)) $("aiKnow").value = aiCompose(form);
+  if ($("aiOn").checked && !$("aiKnow").value.trim()) { $("aiMsg").textContent = "املأ بعض المعلومات قبل التفعيل."; return; }
+  const row = { account_id: $("aiAcc").value, enabled: $("aiOn").checked, knowledge: $("aiKnow").value, form,
+    handoff_keywords: $("aiHand").value.split(/[،,]/).map((x) => x.trim()).filter(Boolean), updated_at: new Date().toISOString() };
+  const { error } = await sb.from("dm_ai").upsert(row);
+  $("aiMsg").textContent = error ? "خطأ: " + error.message : "✅ حُفظ";
+};
+$("aiTry").onclick = async () => {
+  const q = $("aiQ").value.trim(); if (!q || !$("aiAcc").value) return;
+  $("aiA").textContent = "…";
+  const r = await call("inbox", { action: "ai_test", account_id: $("aiAcc").value, question: q, knowledge: $("aiKnow").value });
+  $("aiA").textContent = r.error ? (r.error === "no_gemini_key" ? "مفتاح Gemini غير محفوظ في الإدارة." : "خطأ: " + r.error) : r.reply + (r.handoff ? "\n\n(سيُحوَّل إليك)" : "");
+};
+
+// ---------- billing (dinars) ----------
+const PAYST = { pending: "⏳ قيد المراجعة", approved: "✅ مقبول", rejected: "❌ مرفوض" };
+let plansCache = [];
+async function loadBilling() {
+  const [{ data: plans }, { data: pub }, { data: pays }] = await Promise.all([
+    sb.from("dm_plans").select("*").gt("price_dzd", 0).order("price_dzd"),
+    sb.from("dm_public").select("key, value").in("key", ["pay_instructions", "pay_image"]),
+    sb.from("dm_payments").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false })]);
+  plansCache = plans || [];
+  $("bPlan").innerHTML = plansCache.map((p) => `<option value="${p.id}">${esc(p.name)} — ${p.price_dzd.toLocaleString("fr-FR")} دج/شهر — ${p.monthly_contacts.toLocaleString("fr-FR")} جهة اتصال</option>`).join("");
+  const P = Object.fromEntries((pub || []).map((r) => [r.key, r.value]));
+  $("bInstr").textContent = P.pay_instructions || "تعليمات الدفع غير متوفرة بعد — راسلنا.";
+  if (/^https:\/\//.test(P.pay_image || "")) { $("bImg").src = P.pay_image; $("bImgLink").href = P.pay_image; $("bImgLink").style.display = ""; $("bImgNote").style.display = ""; }
+  $("bList").innerHTML = (pays || []).map((p) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${PAYST[p.status]}</b> · ${esc(p.plan)} · ${p.months} شهر · ${p.amount_dzd.toLocaleString("fr-FR")} دج<div class="hint">${fmt(p.created_at)}${p.note ? " — " + esc(p.note) : ""}</div></div>`).join("") || '<div class="muted">لا شيء بعد.</div>';
+  bTotal();
+}
+function bTotal() { const p = plansCache.find((x) => x.id === $("bPlan").value); $("bTotal").textContent = p ? "المبلغ المطلوب: " + (p.price_dzd * +$("bMonths").value).toLocaleString("fr-FR") + " دج" : "—"; }
+$("bPlan").onchange = bTotal; $("bMonths").onchange = bTotal;
+$("bSend").onclick = async () => {
+  const f = $("bFile").files[0]; if (!f) return $("bMsg").textContent = "اختر صورة الوصل.";
+  if (f.size > 5 * 1024 * 1024) return $("bMsg").textContent = "الملف أكبر من 5 ميغابايت.";
+  $("bSend").disabled = true; $("bMsg").textContent = "جارٍ الإرسال…";
+  const path = `${session.user.id}/${Date.now()}.${(f.name.split(".").pop() || "jpg").toLowerCase()}`;
+  const up = await sb.storage.from("receipts").upload(path, f, { contentType: f.type });
+  if (up.error) { $("bSend").disabled = false; return $("bMsg").textContent = "خطأ: " + up.error.message; }
+  const { error } = await sb.from("dm_payments").insert({ user_id: session.user.id, plan: $("bPlan").value, months: +$("bMonths").value, amount_dzd: 0, receipt_path: path });
+  $("bSend").disabled = false;
+  $("bMsg").textContent = error ? "خطأ: " + error.message : "✅ أُرسل. سنفعّل اشتراكك بعد المراجعة.";
+  $("bFile").value = ""; loadBilling();
+};
+async function loadPayAdmin() {
+  const [{ data: pays }, { data: pub }, { data: profs }] = await Promise.all([
+    sb.from("dm_payments").select("*").order("created_at", { ascending: false }).limit(100),
+    sb.from("dm_public").select("value").eq("key", "pay_instructions").maybeSingle(),
+    sb.from("dm_profiles").select("user_id, email")]);
+  $("payInstr").value = pub?.value || "";
+  const mail = Object.fromEntries((profs || []).map((p) => [p.user_id, p.email]));
+  const rows = await Promise.all((pays || []).map(async (p) => {
+    const { data: u } = await sb.storage.from("receipts").createSignedUrl(p.receipt_path, 3600);
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)" data-p="${p.id}"><div class="row"><b>${PAYST[p.status]}</b><span class="ltr">${esc(mail[p.user_id] || "")}</span><span>${esc(p.plan)} · ${p.months} شهر · ${p.amount_dzd.toLocaleString("fr-FR")} دج</span><div class="spacer"></div>
+      ${u?.signedUrl ? `<a class="btn ghost small" target="_blank" href="${u.signedUrl}">الوصل</a>` : ""}
+      ${p.status === "pending" ? `<button class="btn small" data-ok="${p.id}">قبول</button><button class="btn danger small" data-no="${p.id}">رفض</button>` : ""}</div><div class="hint">${fmt(p.created_at)}</div></div>`;
+  }));
+  $("payRows").innerHTML = rows.join("") || "لا وصولات.";
+}
+$("payRows").onclick = async (e) => {
+  const ok = e.target.dataset.ok, no = e.target.dataset.no; if (!ok && !no) return;
+  const why = no ? prompt("سبب الرفض (يراه المشترك):") || "" : null;
+  const { error } = await sb.rpc("dm_decide_payment", { pid: ok || no, approve: !!ok, why });
+  toast(error ? "خطأ: " + error.message : ok ? "✅ فُعّل الاشتراك" : "تم الرفض"); loadPayAdmin(); if (ok) loadAdmin();
+};
+$("payInstrSave").onclick = async () => {
+  const { error } = await sb.from("dm_public").upsert({ key: "pay_instructions", value: $("payInstr").value, updated_at: new Date().toISOString() });
+  toast(error ? "خطأ: " + error.message : "تم الحفظ");
+};
+
+
+// ---------- AI video studio ----------
+let vModels = [], vPacks = [], vCur = null, vTimer = null;
+const VST = { draft: "✏️ مسودة", running: "⏳ قيد التوليد", done: "✅ جاهزة", failed: "❌ فشلت (أُرجعت النقاط)" };
+const VERR = { not_enough_credits: "رصيدك من النقاط لا يكفي — اشترِ باقة.", no_fal_key: "خدمة التوليد غير مفعّلة بعد (مفتاح fal.ai غير محفوظ).", no_gemini_key: "مفتاح Gemini غير محفوظ في الإدارة.", idea_too_short: "اكتب فكرة أوضح (جملة على الأقل)، أو أضف صورة واكتب مثلًا «حرّكهم».", plan_failed: "تعذّر تقسيم الفكرة، أعد المحاولة.", shots_not_ready: "يجب أن تكون كل اللقطات جاهزة قبل الدمج." };
+const vErr = (r) => VERR[r.error] || ("خطأ: " + r.error);
+const cost = (m, sec) => Math.max(1, Math.ceil(Number(m.credits_per_sec) * sec));
+async function vBalance() {
+  const { data } = await sb.from("dm_credits").select("balance").eq("user_id", session.user.id).maybeSingle();
+  $("vBal").textContent = (data?.balance ?? 0).toLocaleString("fr-FR");
+}
+async function loadVideo() {
+  const [{ data: models }, { data: packs }, { data: pub }] = await Promise.all([
+    sb.from("vg_models").select("*").eq("active", true).order("sort"),
+    sb.from("dm_credit_packs").select("*").eq("active", true).order("sort"),
+    sb.from("dm_public").select("value").eq("key", "pay_instructions").maybeSingle()]);
+  vModels = models || []; vPacks = packs || [];
+  $("vModel").innerHTML = vModels.map((m) => `<option value="${m.id}">${esc(m.name)} — ${cost(m, m.durations[0])} نقطة / ${m.durations[0]} ث</option>`).join("");
+  $("vModelNote").textContent = vModels[0]?.note || "";
+  $("vPack").innerHTML = vPacks.map((p) => `<option value="${p.id}">${esc(p.name)} — ${p.credits} نقطة — ${p.price_dzd.toLocaleString("fr-FR")} دج</option>`).join("");
+  $("vInstr").textContent = pub?.value || "تعليمات الدفع غير متوفرة بعد — راسلنا.";
+  vBalance(); vProjects();
+}
+$("vModel").onchange = () => { $("vModelNote").textContent = vModels.find((m) => m.id === $("vModel").value)?.note || ""; };
+$("vBuyOpen").onclick = () => { const b = $("vBuy"); b.style.display = b.style.display === "none" ? "" : "none"; if (b.style.display === "") vOrders(); };
+async function vOrders() {
+  const { data } = await sb.from("dm_credit_orders").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20);
+  $("vOrders").innerHTML = (data || []).map((o) => `<div class="hint">${PAYST[o.status]} · ${o.credits} نقطة · ${o.amount_dzd.toLocaleString("fr-FR")} دج · ${fmt(o.created_at)}${o.note ? " — " + esc(o.note) : ""}</div>`).join("");
+}
+$("vBuySend").onclick = async () => {
+  const f = $("vRcpt").files[0]; if (!f) return $("vBuyMsg").textContent = "اختر صورة الوصل.";
+  if (f.size > 5 * 1024 * 1024) return $("vBuyMsg").textContent = "الملف أكبر من 5 ميغابايت.";
+  $("vBuySend").disabled = true; $("vBuyMsg").textContent = "جارٍ الإرسال…";
+  const path = `${session.user.id}/credits-${Date.now()}.${(f.name.split(".").pop() || "jpg").toLowerCase()}`;
+  const up = await sb.storage.from("receipts").upload(path, f, { contentType: f.type });
+  if (up.error) { $("vBuySend").disabled = false; return $("vBuyMsg").textContent = "خطأ: " + up.error.message; }
+  const { error } = await sb.from("dm_credit_orders").insert({ user_id: session.user.id, pack_id: $("vPack").value, receipt_path: path });
+  $("vBuySend").disabled = false; $("vRcpt").value = "";
+  $("vBuyMsg").textContent = error ? "خطأ: " + error.message : "✅ أُرسل. تُضاف النقاط بعد مراجعة الوصل.";
+  vOrders();
+};
+async function vProjects() {
+  const { data } = await sb.from("vg_projects").select("id,title,status,created_at,merge").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(30);
+  $("vList").innerHTML = (data || []).map((p) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div style="flex:1">${esc(p.title || "بدون عنوان")}<div class="hint">${fmt(p.created_at)} · ${{ draft: "مسودة", rendering: "قيد التوليد", ready: "اللقطات جاهزة", merged: "✅ الفيديو النهائي جاهز" }[p.status] || p.status}</div></div><button class="btn ghost small" data-vopen="${p.id}">فتح</button></div>`).join("") || '<div class="muted">لا مشاريع بعد.</div>';
+}
+$("vList").onclick = async (e) => { const id = e.target.dataset.vopen; if (id) vOpen(id); };
+async function vOpen(id) {
+  const r = await call("vgen", { action: "status", id });
+  if (r.error) return toast(vErr(r));
+  vRender(r.project);
+}
+$("vPlan").onclick = async () => {
+  const idea = $("vIdea").value.trim(); if (idea.length < ($("vRef").files[0] ? 2 : 10)) return $("vMsg").textContent = VERR.idea_too_short;
+  $("vPlan").disabled = true; $("vMsg").textContent = "جارٍ تقسيم الفكرة إلى لقطات…";
+  let ref_paths = [];
+  const f = $("vRef").files[0];
+  if (f) {
+    if (f.size > 8 * 1024 * 1024) { $("vPlan").disabled = false; return $("vMsg").textContent = "الصورة أكبر من 8 ميغابايت."; }
+    const path = `${session.user.id}/${Date.now()}.${(f.name.split(".").pop() || "jpg").toLowerCase()}`;
+    const up = await sb.storage.from("vg-refs").upload(path, f, { contentType: f.type });
+    if (up.error) { $("vPlan").disabled = false; return $("vMsg").textContent = "خطأ في رفع الصورة: " + up.error.message; }
+    ref_paths = [path];
+  }
+  const r = await call("vgen", { action: "plan", idea, model_id: $("vModel").value, shots: +$("vShots").value, aspect: $("vAspect").value, ref_paths });
+  $("vPlan").disabled = false;
+  if (r.error) return $("vMsg").textContent = vErr(r);
+  $("vMsg").textContent = "✅ راجع اللقطات بالأسفل ثم اضغط «ولّد».";
+  vRender(r.project); vProjects();
+};
+function vRender(p) {
+  vCur = p; clearTimeout(vTimer);
+  const m = vModels.find((x) => x.id === p.model_id) || { credits_per_sec: 1, durations: [5] };
+  const todo = p.shots.filter((s) => s.status !== "done" && s.status !== "running");
+  const total = todo.reduce((a, s) => a + cost(m, s.sec), 0);
+  const allDone = p.shots.length > 0 && p.shots.every((s) => s.status === "done");
+  $("vProj").style.display = "";
+  $("vProj").innerHTML = `<div class="row"><h3 style="margin:0;flex:1">${esc(p.title || "مشروع")}</h3><span class="hint">${esc(m.name || "")} · ${esc(p.aspect)}${p.ref_paths?.length ? " · 🖼️ صورة مرجعية" : ""}</span></div>
+    ${p.shots.map((s) => `<div class="card" style="margin-top:10px" data-shot="${s.n}">
+      <div class="row"><b>اللقطة ${s.n}</b><span class="hint">${VST[s.status] || s.status}</span><div class="spacer"></div><span class="hint">${cost(m, s.sec)} نقطة</span></div>
+      ${s.url ? `<video src="${esc(s.url)}" controls playsinline style="width:100%;max-height:420px;border-radius:10px;margin-top:6px;background:#000"></video>` : ""}
+      <label>وصف اللقطة (بالإنجليزية أفضل للنموذج)</label><textarea class="vs-prompt ltr" rows="3" ${s.status === "running" ? "disabled" : ""}>${esc(s.prompt)}</textarea>
+      <div class="grid g2"><div><label>الجملة العربية (للتعليق لاحقًا)</label><input class="vs-line" value="${esc(s.line || "")}"></div>
+      <div><label>المدة</label><select class="vs-sec">${m.durations.map((d) => `<option value="${d}" ${d === s.sec ? "selected" : ""}>${d} ثوانٍ</option>`).join("")}</select></div></div>
+      ${p.ref_paths?.length ? `<label class="row" style="font-weight:400"><input type="checkbox" class="vs-ref" ${s.use_ref ? "checked" : ""} style="width:auto"> ابدأ هذه اللقطة من الصورة المرجعية</label>` : ""}
+      ${s.error ? `<div class="hint bad">${esc(s.error)}</div>` : ""}
+      ${s.status === "done" || s.status === "failed" ? `<button class="btn ghost small" data-redo="${s.n}">أعد توليد هذه اللقطة (${cost(m, s.sec)} نقطة)</button>` : ""}
+    </div>`).join("")}
+    <div class="row" style="margin-top:12px">
+      ${todo.length ? `<button class="btn" id="vGo">ولّد ${todo.length} لقطة — ${total} نقطة</button>` : ""}
+      ${allDone && p.shots.length > 1 && p.merge?.status !== "running" && p.merge?.status !== "done" ? `<button class="btn" id="vMerge">ادمج في فيديو واحد (1 نقطة)</button>` : ""}
+      <span class="muted" id="vPMsg"></span></div>
+    ${p.merge?.status === "running" ? '<div class="hint">⏳ جارٍ دمج اللقطات…</div>' : ""}
+    ${p.merge?.status === "failed" ? `<div class="hint bad">فشل الدمج (أُرجعت النقطة): ${esc(p.merge.error || "")}</div>` : ""}
+    ${p.merge?.url ? `<h3>الفيديو النهائي</h3><video src="${esc(p.merge.url)}" controls playsinline style="width:100%;max-height:560px;border-radius:12px;background:#000"></video><div class="row" style="margin-top:6px"><a class="btn small" href="${esc(p.merge.url)}" target="_blank" download>تحميل</a><span class="hint">احفظه عندك: الروابط المؤقتة قد تنتهي بعد مدة.</span></div>` : ""}
+    ${p.shots.length === 1 && p.shots[0].url ? `<div class="row" style="margin-top:6px"><a class="btn small" href="${esc(p.shots[0].url)}" target="_blank" download>تحميل الفيديو</a></div>` : ""}
+    <div class="hint" style="margin-top:8px">النسخة الحالية تولّد فيديو بدون صوت؛ أضف صوتك أو تعليقًا عند النشر. الصوت العربي التلقائي قادم في التحديث التالي.</div>`;
+  const go = $("vGo"); if (go) go.onclick = () => vRun();
+  const mg = $("vMerge"); if (mg) mg.onclick = async () => { mg.disabled = true; const r = await call("vgen", { action: "merge", id: p.id }); if (r.error) { mg.disabled = false; return toast(vErr(r)); } vBalance(); vRender(r.project); };
+  $("vProj").querySelectorAll("[data-redo]").forEach((b) => b.onclick = () => vRun(+b.dataset.redo));
+  if (p.shots.some((s) => s.status === "running") || p.merge?.status === "running") vTimer = setTimeout(() => vOpen(p.id), 10000);
+}
+function vCollect() {
+  return [...$("vProj").querySelectorAll("[data-shot]")].map((el) => ({ n: +el.dataset.shot, prompt: el.querySelector(".vs-prompt").value, line: el.querySelector(".vs-line").value, sec: +el.querySelector(".vs-sec").value, use_ref: !!el.querySelector(".vs-ref")?.checked }));
+}
+async function vRun(n) {
+  const msg = $("vPMsg"); if (msg) msg.textContent = "جارٍ الإرسال…";
+  const s = await call("vgen", { action: "save", id: vCur.id, shots: vCollect() });
+  if (s.error) return toast(vErr(s));
+  const r = await call("vgen", { action: "render", id: vCur.id, n });
+  if (r.error) { if (msg) msg.textContent = vErr(r); return; }
+  vBalance(); vRender(r.project); vProjects();
+}
+// admin: fal key + credit orders
+$("saveFal").onclick = async () => {
+  const v = $("falKey").value.trim(); if (v.length < 20) return toast("المفتاح قصير — تأكد أنك نسخته كاملًا");
+  const { error } = await sb.rpc("dm_set_setting", { k: "fal_key", v });
+  $("falKey").value = ""; toast(error ? "خطأ: " + error.message : "تم حفظ مفتاح fal.ai ✅");
+};
+async function loadCreditAdmin() {
+  const [{ data: orders }, { data: profs }] = await Promise.all([
+    sb.from("dm_credit_orders").select("*").order("created_at", { ascending: false }).limit(100),
+    sb.from("dm_profiles").select("user_id, email")]);
+  const mail = Object.fromEntries((profs || []).map((p) => [p.user_id, p.email]));
+  const rows = await Promise.all((orders || []).map(async (o) => {
+    const { data: u } = await sb.storage.from("receipts").createSignedUrl(o.receipt_path, 3600);
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row"><b>${PAYST[o.status]}</b><span class="ltr">${esc(mail[o.user_id] || "")}</span><span>${o.credits} نقطة · ${o.amount_dzd.toLocaleString("fr-FR")} دج</span><div class="spacer"></div>
+      ${u?.signedUrl ? `<a class="btn ghost small" target="_blank" href="${u.signedUrl}">الوصل</a>` : ""}
+      ${o.status === "pending" ? `<button class="btn small" data-cok="${o.id}">قبول</button><button class="btn danger small" data-cno="${o.id}">رفض</button>` : ""}</div><div class="hint">${fmt(o.created_at)}</div></div>`;
+  }));
+  $("creditRows").innerHTML = rows.join("") || "لا طلبات.";
+}
+$("creditRows").onclick = async (e) => {
+  const ok = e.target.dataset.cok, no = e.target.dataset.cno; if (!ok && !no) return;
+  const why = no ? prompt("سبب الرفض (يراه المشتري):") || "" : null;
+  const { error } = await sb.rpc("dm_decide_credit_order", { oid: ok || no, approve: !!ok, why });
+  toast(error ? "خطأ: " + error.message : ok ? "✅ أُضيفت النقاط" : "تم الرفض"); loadCreditAdmin();
+};
+
+// ---------- publishing ----------
+const PST = { scheduled: "⏰ مجدول", processing: "⏳ يُعالج في إنستغرام", published: "✅ نُشر", error: "❌ خطأ", canceled: "ملغى" };
+const PERR = (m) => /permission|scope|OAuthException|not authorized|#10|#200/i.test(m || "") ? "الصلاحية غير مفعّلة — اضغط «حدّث صلاحيات إنستغرام»." : (m || "");
+async function loadPosts() {
+  if (!account) { $("pbList").innerHTML = '<div class="muted">اربط حساب إنستغرام أولًا.</div>'; return; }
+  const r = await call("ig-publish", { action: "list" });
+  const items = r.items || [];
+  $("pbList").innerHTML = items.length ? items.map((p) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+    <div class="row"><b>${PST[p.status] || p.status}</b><span class="muted">${fmt(p.scheduled_at)}</span><div class="spacer"></div>
+    ${p.permalink ? `<a class="btn ghost small" target="_blank" href="${esc(p.permalink)}">فتح</a>` : ""}
+    ${p.status === "scheduled" ? `<button class="btn ghost small" data-cancel="${p.id}">إلغاء</button>` : ""}
+    ${p.status === "processing" ? `<button class="btn ghost small" data-check="${p.id}">تحديث</button>` : ""}</div>
+    <div class="hint">${esc((p.caption || "").slice(0, 90))}</div>${p.error ? `<div class="hint" style="color:var(--bad)">${esc(PERR(p.error))}</div>` : ""}</div>`).join("")
+    : '<div class="muted">لا توجد منشورات بعد.</div>';
+}
+$("pbList").onclick = async (e) => {
+  const c = e.target.dataset.cancel, k = e.target.dataset.check;
+  if (c && confirm("إلغاء هذا المنشور؟")) { await call("ig-publish", { action: "cancel", id: c }); loadPosts(); }
+  if (k) { await call("ig-publish", { action: "check", id: k }); loadPosts(); }
+};
+const pad = (n) => String(n).padStart(2, "0");
+const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+$("pbNow").onclick = () => $("pbWhen").value = "";
+$("pb20").onclick = () => { const d = new Date(); d.setHours(20, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); $("pbWhen").value = localInput(d); };
+$("pbReconnect").onclick = async () => { const r = await call("ig-oauth", { reconnect: true }); if (r.url) location.href = r.url; else toast("تعذر بدء الربط"); };
+$("pbGo").onclick = async () => {
+  if (!account) return toast("اربط حساب إنستغرام أولًا");
+  const f = $("pbFile").files[0]; if (!f) { $("pbMsg").textContent = "اختر الفيديو."; return; }
+  if (f.size > 100 * 1024 * 1024) { $("pbMsg").textContent = "الفيديو أكبر من 100 ميغابايت."; return; }
+  const when = $("pbWhen").value ? new Date($("pbWhen").value) : null;
+  $("pbGo").disabled = true; $("pbBar").style.width = "10%";
+  try {
+    $("pbMsg").textContent = "جارٍ رفع الفيديو…";
+    const u = await call("ig-publish", { action: "upload_url", account_id: account.id, ext: (f.name.split(".").pop() || "mp4").toLowerCase() });
+    if (u.error) throw new Error(u.error);
+    const { error } = await sb.storage.from("posts").uploadToSignedUrl(u.path, u.token, f, { contentType: f.type || "video/mp4" });
+    if (error) throw error;
+    $("pbBar").style.width = "60%";
+    const r = await call("ig-publish", { action: "create", account_id: account.id, path: u.path, caption: $("pbCaption").value, share_to_feed: $("pbFeed").checked, scheduled_at: when ? when.toISOString() : null });
+    if (r.error) throw new Error(r.error);
+    $("pbBar").style.width = "100%";
+    $("pbMsg").textContent = r.status === "scheduled" ? "✅ جُدول، سيُنشر تلقائيًا في موعده." : r.status === "error" ? "❌ فشل — انظر القائمة." : "⏳ أُرسل إلى إنستغرام ويُعالج الآن، سيُنشر خلال دقائق.";
+    $("pbFile").value = ""; $("pbCaption").value = "";
+    loadPosts();
+  } catch (e) { $("pbMsg").textContent = "خطأ: " + e.message; }
+  $("pbGo").disabled = false;
+};
 
 async function loadContacts() {
   if (!account) return;
@@ -202,11 +752,36 @@ async function loadActivity() {
   $("eventRows").innerHTML = (data || []).map((e) => `<tr><td>${fmt(e.created_at)}</td><td>${KIND[e.kind] || e.kind}</td><td>${esc(names[e.automation_id] || "")}</td><td class="muted">${esc(e.detail || "")}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">لا نشاط بعد</td></tr>`;
 }
 
+async function loadSecretStatus() {
+  const { data } = await sb.rpc("dm_setting_status");
+  const row = (data || []).find((r) => r.key === "ig_app_secret");
+  $("secretStatus").textContent = row ? "✅ المفتاح محفوظ (" + fmt(row.updated_at) + ")" : "⚠️ لم يُحفظ المفتاح بعد — الربط مع إنستغرام لن يعمل قبل حفظه.";
+  const fbRow = (data || []).find((r) => r.key === "fb_app_secret");
+  $("fbSecretStatus").textContent = fbRow ? "✅ مفتاح فيسبوك محفوظ (" + fmt(fbRow.updated_at) + ")" : "⚠️ لم يُحفظ مفتاح فيسبوك — ربط صفحة فيسبوك لن يعمل قبل حفظه.";
+}
+$("saveFbSecret").onclick = async () => {
+  const v = $("fbSecret").value.trim();
+  if (!/^[0-9a-f]{32}$/i.test(v)) { toast("المفتاح يتكون عادة من 32 حرفًا ورقمًا — تأكد أنك نسخته كاملًا"); return; }
+  const { error } = await sb.rpc("dm_set_setting", { k: "fb_app_secret", v });
+  $("fbSecret").value = "";
+  toast(error ? "خطأ: " + error.message : "تم حفظ مفتاح فيسبوك ✅"); loadSecretStatus();
+};
+$("saveSecret").onclick = async () => {
+  const v = $("appSecret").value.trim();
+  if (!/^[0-9a-f]{32}$/i.test(v)) { toast("المفتاح يتكون عادة من 32 حرفًا ورقمًا — تأكد أنك نسخته كاملًا"); return; }
+  const { error } = await sb.rpc("dm_set_setting", { k: "ig_app_secret", v });
+  $("appSecret").value = "";
+  toast(error ? "خطأ: " + error.message : "تم حفظ المفتاح ✅"); loadSecretStatus();
+};
+
 async function loadAdmin() {
+  loadSecretStatus();
+  loadPayAdmin();
+  loadCreditAdmin();
   const [{ data: profs }, { data: plans }] = await Promise.all([sb.from("dm_profiles").select("*").order("created_at", { ascending: false }), sb.from("dm_plans").select("*").order("price_dzd")]);
-  $("adminRows").innerHTML = (profs || []).map((p) => `<tr data-u="${p.user_id}"><td class="ltr">${esc(p.email)}</td><td>${esc(p.full_name)}</td>
-    <td><select class="pp">${plans.map((x) => `<option value="${x.id}" ${x.id === p.plan ? "selected" : ""}>${x.name}</option>`).join("")}</select></td>
-    <td><input type="date" class="pe" value="${p.plan_expires_at ? p.plan_expires_at.slice(0, 10) : ""}"></td>
+  $("adminRows").innerHTML = (profs || []).map((p) => `<tr data-u="${p.user_id}"><td class="ltr" data-l="البريد">${esc(p.email)}</td><td data-l="الاسم">${esc(p.full_name)}</td>
+    <td data-l="الخطة"><select class="pp">${plans.map((x) => `<option value="${x.id}" ${x.id === p.plan ? "selected" : ""}>${x.name}</option>`).join("")}</select></td>
+    <td data-l="تنتهي في"><input type="date" class="pe" value="${p.plan_expires_at ? p.plan_expires_at.slice(0, 10) : ""}"></td>
     <td><button class="btn small">حفظ</button></td></tr>`).join("");
   document.querySelectorAll("#adminRows tr").forEach((tr) => tr.querySelector("button").onclick = async () => {
     const d = tr.querySelector(".pe").value;
@@ -227,7 +802,7 @@ async function openEditor(a) {
   editing = a ? { ...a } : { ...DEF, account_id: account.id };
   $("edTitle").textContent = a ? "تعديل الأتمتة" : "أتمتة جديدة";
   $("edDelete").style.display = a ? "" : "none"; $("edMsg").textContent = "";
-  $("f_name").value = editing.name; $("f_keywords").value = (editing.keywords || []).join("، "); $("f_mode").value = editing.match_mode;
+  $("f_name").value = editing.name; $("f_keywords").value = (editing.keywords || []).join("، "); $("f_any").checked = editing.match_mode === "any"; $("f_mode").value = editing.match_mode === "any" ? "contains" : editing.match_mode;
   $("f_dm").checked = editing.dm_trigger; $("f_public").value = (editing.public_replies || []).join("\n");
   $("f_open").value = editing.opening_message; $("f_openBtn").value = editing.opening_button;
   $("f_follow").checked = editing.require_follow; $("f_followMsg").value = editing.follow_message; $("f_followBtn").value = editing.follow_button;
@@ -256,7 +831,7 @@ function readForm() {
   Object.assign(editing, {
     name: $("f_name").value.trim() || "أتمتة جديدة",
     keywords: $("f_keywords").value.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean),
-    match_mode: $("f_mode").value, dm_trigger: $("f_dm").checked,
+    match_mode: $("f_any").checked ? "any" : ($("f_mode").value === "any" ? "contains" : $("f_mode").value), dm_trigger: $("f_dm").checked,
     public_replies: $("f_public").value.split("\n").map((s) => s.trim()).filter(Boolean),
     opening_message: $("f_open").value.trim(), opening_button: $("f_openBtn").value.trim() || "أرسل لي الرابط",
     require_follow: $("f_follow").checked, follow_message: $("f_followMsg").value.trim(), follow_button: $("f_followBtn").value.trim() || "تابعت ✅",
@@ -264,22 +839,37 @@ function readForm() {
   });
 }
 
-function preview() {
-  readForm(); $("followBox").style.display = editing.require_follow ? "" : "none";
-  const kw = editing.keywords[0] || "رابط";
-  $("preview").innerHTML = `<div class="muted" style="font-size:12px;text-align:center">معاينة الرسائل</div>
-    <div class="bubble me">${esc(kw)}</div><div class="muted" style="font-size:11px;text-align:left">↑ تعليق على المنشور</div>
-    <div class="bubble">${esc(editing.opening_message)}<span class="b">${esc(editing.opening_button)}</span></div>
-    ${editing.require_follow ? `<div class="bubble">${esc(editing.follow_message)}<span class="b">${esc(editing.follow_button)}</span></div><div class="muted" style="font-size:11px">↑ فقط لمن لا يتابعك</div>` : ""}
-    <div class="bubble">${esc(editing.link_message)}${editing.link_url ? `<span class="b">${esc(editing.link_button)} ↗</span>` : ""}</div>`;
+function pvComment(kw, reply) {
+  const me = account?.username || "حسابك";
+  return `<div class="igc"><div class="av">👤</div><div><b>تلميذ</b> ${esc(kw)}<div class="t">الآن · رد</div></div></div>` +
+    (reply ? `<div class="igc rep"><div class="av me">⚡</div><div><b class="ltr">${esc(me)}</b> ${esc(reply)}<div class="t">الآن</div></div></div>` : `<div class="muted" style="font-size:12px;margin-top:6px">لا يوجد رد علني</div>`);
 }
-document.querySelectorAll("#editor input, #editor textarea, #editor select").forEach((el) => el.addEventListener("input", preview));
+const bub = (msg, btn) => `<div class="bubble">${esc(msg || "…")}${btn ? `<span class="b">${esc(btn)}</span>` : ""}</div>`;
+function preview() {
+  readForm(); $("kwBox").style.display = $("f_any").checked ? "none" : "";
+  const curM = $("f_any").checked ? "any" : $("f_mode").value; document.querySelectorAll("#modeChips button").forEach((x) => x.classList.toggle("on", x.dataset.m === curM)); $("followBox").style.display = editing.require_follow ? "" : "none";
+  const kw = editing.match_mode === "any" ? "تعليق" : (editing.keywords[0] || "الكلمة");
+  const reply = editing.public_replies[0] || "";
+  [["openBtn", 20], ["followBtn", 20], ["linkBtn", 20]].forEach(([k, n]) => { const v = $("f_" + k).value; $("c_" + k).textContent = `(${[...v].length}/${n})`; });
+  $("pv_comment").innerHTML = `<div class="pvt">👁 هكذا يظهر تحت المنشور</div>` + pvComment(kw, reply);
+  $("pv_open").innerHTML = `<div class="pvt">👁 هكذا تصل في الخاص</div>` + bub(editing.opening_message, editing.opening_button);
+  $("pv_follow").innerHTML = `<div class="pvt">👁 فقط لمن لا يتابعك</div>` + bub(editing.follow_message, editing.follow_button);
+  $("pv_link").innerHTML = `<div class="pvt">👁 الرسالة الأخيرة</div>` + bub(editing.link_message, editing.link_url ? editing.link_button + " ↗" : "") + (editing.link_url ? "" : `<div class="warnx">⚠️ لم تضع الرابط بعد</div>`);
+  $("preview").innerHTML = `<div class="pvt" style="text-align:center">معاينة كاملة</div>
+    <div class="pvs">📝 التعليق</div>${pvComment(kw, reply)}
+    <div class="pvs">✉️ الخاص</div>${bub(editing.opening_message, editing.opening_button)}
+    <div class="bubble me">${esc(editing.opening_button)}</div>
+    ${editing.require_follow ? bub(editing.follow_message, editing.follow_button) + `<div class="muted" style="font-size:11px">↑ فقط لمن لا يتابعك</div>` : ""}
+    ${bub(editing.link_message, editing.link_url ? editing.link_button + " ↗" : "")}`;
+}
+document.querySelectorAll("#editor input, #editor textarea, #editor select").forEach((el) => { el.addEventListener("input", preview); el.addEventListener("change", preview); });
 
+document.querySelectorAll("#modeChips button").forEach((x) => x.onclick = () => { $("f_any").checked = x.dataset.m === "any"; if (x.dataset.m !== "any") $("f_mode").value = x.dataset.m; preview(); if (x.dataset.m !== "any") $("f_keywords").focus(); });
 $("newAuto").onclick = () => openEditor(null);
 $("edClose").onclick = () => $("editor").classList.remove("on");
 $("edSave").onclick = async () => {
   readForm();
-  if (editing.match_mode !== "any" && !editing.keywords.length) { $("edMsg").textContent = "أضف كلمة مفتاحية واحدة على الأقل."; return; }
+  if (editing.match_mode !== "any" && !editing.keywords.length) { $("edMsg").textContent = "اكتب الكلمة، أو اختر «💬 أي تعليق» في الخطوة 2."; return; }
   if (editing.link_url && !/^https:\/\//.test(editing.link_url)) { $("edMsg").textContent = "الرابط يجب أن يبدأ بـ https://"; return; }
   const row = { ...editing }; delete row.id; delete row.created_at; row.updated_at = new Date().toISOString();
   const { error } = editing.id ? await sb.from("dm_automations").update(row).eq("id", editing.id) : await sb.from("dm_automations").insert(row);

@@ -66,3 +66,59 @@ th { color: var(--muted); font-weight: 700; }
 .feat h3 { margin: 6px 0; }
 footer { color: var(--muted); font-size: 13px; padding: 30px 0; text-align: center; }
 .empty { text-align: center; padding: 40px 10px; color: var(--muted); }
+
+/* editor v2 */
+.edgrid { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(260px,1fr); gap: 16px; margin-top: 8px; }
+.step { display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 12px; background: var(--panel2); }
+.step .sn { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.step .sb { flex: 1; min-width: 0; }
+.step h4 { margin: 2px 0 8px; font-size: 16px; }
+.cnt { font-weight: 400; color: var(--muted); font-size: 12px; }
+.mini { margin-top: 10px; background: #000; border-radius: 14px; padding: 10px; }
+.pvt { font-size: 12px; color: #9aa4b2; margin-bottom: 4px; }
+.pvs { font-size: 12px; color: #9aa4b2; margin: 12px 0 2px; border-top: 1px solid #222; padding-top: 8px; }
+.igc { display: flex; gap: 8px; color: #fff; font-size: 14px; margin-top: 8px; }
+.igc.rep { margin-inline-start: 34px; }
+.igc .av { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #333; display: grid; place-items: center; font-size: 13px; }
+.igc .av.me { background: linear-gradient(45deg,#f58529,#dd2a7b,#8134af); }
+.igc .t { color: #8e8e8e; font-size: 11px; margin-top: 2px; }
+.warnx { color: #ffb020; font-size: 12.5px; margin-top: 6px; }
+.savebar { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 12px 0 4px; background: var(--panel); border-top: 1px solid var(--line); margin-top: 8px; }
+.edhead { position: sticky; top: 0; background: var(--panel); z-index: 2; padding-bottom: 8px; }
+@media (max-width: 760px) {
+  .edgrid { grid-template-columns: 1fr; }
+  .sidepv { display: none; }
+  .modal { padding: 0; }
+  .modal .card.ed { border-radius: 0; min-height: 100%; padding: 12px; }
+  .step { padding: 10px; gap: 8px; }
+  .media-grid { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); max-height: 220px; }
+  .savebar .btn { flex: 1; padding: 12px; font-size: 16px; }
+  input, textarea, select { font-size: 16px; }
+}
+.anyrow { background: #0b1220; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.chips button { background: #0b1220; color: var(--text); border: 2px solid var(--line); border-radius: 12px; padding: 10px 6px; font: 700 14px Cairo, sans-serif; cursor: pointer; line-height: 1.4; }
+.chips button small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); }
+.chips button.on { border-color: var(--accent); background: #0e2a3a; box-shadow: 0 0 0 2px #22d3ee33; }
+.chips button.on::after { content: " ✓"; color: var(--accent); }
+/* mobile: no horizontal overflow, tables become cards */
+html, body { overflow-x: hidden; }
+.card { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .wrap { padding: 0 10px; }
+  .g2, .g3 { grid-template-columns: 1fr; }
+  table, thead, tbody, tr, td, th { display: block; width: 100%; }
+  thead { display: none; }
+  tr { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; background: var(--panel2); }
+  td { border: 0 !important; padding: 4px 0 !important; text-align: start; }
+  td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; color: var(--muted); }
+  td .btn { width: 100%; margin-top: 6px; }
+  header.top { flex-wrap: wrap; gap: 8px; }
+  nav, .tabs { overflow-x: auto; flex-wrap: nowrap; }
+}
+@media (max-width: 760px) {
+  td[data-l]::before { font-size: 14px; color: #c9d4e5; font-weight: 700; margin-bottom: 2px; }
+  td { font-size: 16px; color: #fff; }
+  td input, td select { width: 100%; max-width: 100%; box-sizing: border-box; }
+  input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 46px; text-align: start; }
+}
