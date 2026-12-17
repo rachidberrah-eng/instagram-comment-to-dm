@@ -1,10 +1,9 @@
-// Berrah DM — publish and schedule Instagram Reels (Metricool-like).
-// User actions (JWT): upload_url, create, list, cancel, publish_now.
-// Cron (header x-cron-secret): process due posts every few minutes.
+// Berrah DM — publish and schedule Instagram Reels and Stories (Metricool-like).
 import { admin, asUser, cors, GRAPH, json, tokenFor } from "../_shared/ig.ts";
 
 const db = admin();
 const BUCKET = "posts";
+const isUrl = (p: unknown) => /^https:\/\//.test(String(p ?? ""));
 
 async function cronSecret() {
   const { data } = await db.from("dm_settings").select("value").eq("key", "cron_secret").maybeSingle();
@@ -24,12 +23,16 @@ async function step(post: any) {
   if (!acc || !token) throw new Error("account_disconnected");
   if (!post.container_id) {
     let videoUrl = String(post.media_path);
-    if (!/^https:\/\//.test(videoUrl)) { // a file in our bucket; external https links are used as they are
+    if (!isUrl(videoUrl)) {
       const { data: s, error } = await db.storage.from(BUCKET).createSignedUrl(post.media_path, 3 * 3600);
       if (error) throw error;
       videoUrl = s.signedUrl;
     }
-    const body = new URLSearchParams({ media_type: post.media_type || "REELS", video_url: videoUrl, caption: post.caption ?? "", share_to_feed: String(post.share_to_feed !== false) });
+    const type = post.media_type || "REELS";
+    const isImage = /\.(jpe?g|png)(\?|$)/i.test(String(post.media_path));
+    const body = type === "STORIES"
+      ? new URLSearchParams({ media_type: "STORIES", [isImage ? "image_url" : "video_url"]: videoUrl }) // stories: image or video, no caption
+      : new URLSearchParams({ media_type: type, video_url: videoUrl, caption: post.caption ?? "", share_to_feed: String(post.share_to_feed !== false) });
     const c = await g(`/${acc.ig_user_id}/media`, token, { method: "POST", body });
     await db.from("dm_posts").update({ container_id: c.id, status: "processing", updated_at: new Date().toISOString() }).eq("id", post.id);
     return "processing";
@@ -41,7 +44,7 @@ async function step(post: any) {
   let permalink: string | null = null;
   try { permalink = (await g(`/${pub.id}?fields=permalink`, token)).permalink ?? null; } catch (_) { /* optional */ }
   await db.from("dm_posts").update({ status: "published", ig_media_id: pub.id, permalink, updated_at: new Date().toISOString() }).eq("id", post.id);
-  if (!/^https:\/\//.test(String(post.media_path))) await db.storage.from(BUCKET).remove([post.media_path]); // keep storage small
+  if (!isUrl(post.media_path)) await db.storage.from(BUCKET).remove([post.media_path]);
   return "published";
 }
 
@@ -91,6 +94,7 @@ Deno.serve(async (req) => {
         if (isNaN(when.getTime())) throw new Error("bad_date");
         const { data: p, error } = await db.from("dm_posts").insert({
           account_id: body.account_id, media_path: String(body.path), caption: String(body.caption ?? "").slice(0, 2200),
+          media_type: body.media_type === "STORIES" ? "STORIES" : "REELS",
           share_to_feed: body.share_to_feed !== false, scheduled_at: when.toISOString(),
         }).select().single();
         if (error) throw error;
@@ -107,7 +111,7 @@ Deno.serve(async (req) => {
         await own(p.account_id);
         if (p.status !== "scheduled") throw new Error("too_late");
         await db.from("dm_posts").update({ status: "canceled" }).eq("id", p.id);
-        if (!/^https:\/\//.test(String(p.media_path))) await db.storage.from(BUCKET).remove([p.media_path]);
+        if (!isUrl(p.media_path)) await db.storage.from(BUCKET).remove([p.media_path]);
         return json({ ok: true });
       }
       case "check": {
@@ -124,3 +128,4 @@ Deno.serve(async (req) => {
     return json({ error: (e as Error).message }, 400);
   }
 });
+
