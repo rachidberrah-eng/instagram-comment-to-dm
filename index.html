@@ -6,45 +6,84 @@
 <title>Berrah DM — أرسل الرابط تلقائيًا لكل من يعلّق على إنستغرام</title>
 <meta name="description" content="أتمتة الرسائل الخاصة على إنستغرام: يعلّق المتابع بكلمة، فتصله رسالة خاصة بالرابط بعد التحقق من المتابعة.">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="ui.css?v=2">
 </head>
-<body>
+<body class="landing">
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+<symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v5"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol>
+</defs></svg>
+<header class="lnav"><div class="lin">
+  <a class="brand" href="#"><span class="bm"><svg class="ic"><use href="#i-zap"/></svg></span><b>Berrah DM</b></a>
+  <div class="spacer"></div>
+  <a class="btn ghost small" href="#how">كيف يعمل</a><a class="btn ghost small" href="#pricing">الأسعار</a><a class="btn small" href="#auth">ابدأ مجانًا</a>
+</div></header>
 <div class="wrap">
-  <header class="top">
-    <div class="logo">⚡ <span>Berrah DM</span></div>
-    <div class="row"><a class="btn ghost small" href="#pricing">الأسعار</a><a class="btn small" href="#auth">ابدأ مجانًا</a></div>
-  </header>
-
-  <section class="hero">
-    <h1>كل تعليق على إنستغرام<br>يتحوّل إلى رسالة خاصة بالرابط</h1>
-    <p class="muted" style="font-size:18px;max-width:680px;margin:0 auto 22px">
+  <section class="lhero">
+    <div class="lht">
+      <h1>كل تعليق على إنستغرام<br><em>يتحوّل إلى رسالة خاصة بالرابط</em></h1>
+      <p class="lead">
       يكتب المتابع كلمة مثل «رابط» تحت منشورك، فيرد عليه حسابك علنًا ويرسل له الرابط في الخاص
       — بعد التأكد من أنه يتابعك. بدون أن تفتح هاتفك.
-    </p>
-    <a class="btn" href="#auth">أنشئ حسابك المجاني</a>
+      </p>
+      <div class="row"><a class="btn lg" href="#auth">أنشئ حسابك المجاني</a><a class="btn ghost lg" href="#how">كيف يعمل</a></div>
+      <ul class="ticks"><li><svg class="ic"><use href="#i-check"/></svg><span>مجاني للبداية</span></li><li><svg class="ic"><use href="#i-check"/></svg><span>واجهة Meta الرسمية</span></li><li><svg class="ic"><use href="#i-check"/></svg><span>الدفع بالدينار</span></li></ul>
+    </div>
+    <div class="demo" aria-hidden="true">
+      <div class="dphone">
+        <div class="dl">📝 التعليق</div>
+        <div class="igc"><div class="av">👤</div><div><b>متابع</b> <span>«رابط»</span></div></div>
+        <div class="igc rep"><div class="av me">⚡</div><div><b>حسابك</b> <span>أرسلنا لك الرابط في الخاص 📩</span></div></div>
+        <div class="dl">✉️ الخاص</div>
+        <div class="bubble">مرحبًا 👋 شكرًا على تعليقك! اضغط الزر لتحصل على الرابط.<span class="b">أرسل لي الرابط</span></div>
+        <div class="bubble me">أرسل لي الرابط</div>
+        <div class="bubble">تفضل الرابط 👇<span class="b">فتح الرابط ↗</span></div>
+      </div>
+    </div>
   </section>
 
-  <section class="grid g3 feat" style="margin:30px 0">
-    <div class="card"><h3>💬 تعليق ← رسالة خاصة</h3><p class="muted">على منشور محدد أو على كل منشوراتك وريلزاتك، بكلمة مفتاحية واحدة أو عدة كلمات.</p></div>
-    <div class="card"><h3>✅ التحقق من المتابعة</h3><p class="muted">لا يصل الرابط إلا لمن يتابع حسابك، فتكبر صفحتك مع كل منشور.</p></div>
-    <div class="card"><h3>🗨️ رد علني تلقائي</h3><p class="muted">ردود متنوعة تحت التعليقات تزيد التفاعل وتُظهر للآخرين أن الرابط وصل.</p></div>
-    <div class="card"><h3>📩 كلمة في الخاص</h3><p class="muted">يمكن أيضًا أن تعمل الأتمتة عندما يرسل المتابع الكلمة مباشرة في الرسائل.</p></div>
-    <div class="card"><h3>📊 إحصائيات</h3><p class="muted">عدد التعليقات، الروابط المرسلة، ومن طُلب منهم المتابعة لكل أتمتة.</p></div>
-    <div class="card"><h3>🔒 رسمي وآمن</h3><p class="muted">يعتمد على واجهة Instagram الرسمية من Meta، دون كلمة سر حسابك.</p></div>
+  <section id="how" class="lsec">
+    <h2>كيف يعمل</h2>
+    <div class="steps3">
+      <div class="card"><span class="num">1</span><h3>اربط حسابك</h3><p class="muted">حساب إنستغرام احترافي، عبر تسجيل الدخول الرسمي من Meta.</p></div>
+      <div class="card"><span class="num">2</span><h3>اختر قالبًا</h3><p class="muted">اكتب الكلمة والرابط والرسائل، وشاهد المعاينة مباشرة.</p></div>
+      <div class="card"><span class="num">3</span><h3>انشر ودعها تعمل</h3><p class="muted">كل من يعلّق بالكلمة يصله الرابط في الخاص، ليلًا ونهارًا.</p></div>
+    </div>
   </section>
 
-  <section id="pricing" style="margin:40px 0">
-    <h2 style="text-align:center">الأسعار</h2>
-    <div class="grid g3" id="plans"></div>
+  <section class="lsec">
+    <h2>كل ما تحتاجه</h2>
+    <div class="feats">
+      <div class="card"><span class="fi"><svg class="ic"><use href="#i-msg"/></svg></span><h3>تعليق ← رسالة خاصة</h3><p class="muted">على منشور محدد أو على كل منشوراتك وريلزاتك، بكلمة مفتاحية واحدة أو عدة كلمات.</p></div>
+      <div class="card"><span class="fi"><svg class="ic"><use href="#i-check"/></svg></span><h3>التحقق من المتابعة</h3><p class="muted">لا يصل الرابط إلا لمن يتابع حسابك، فتكبر صفحتك مع كل منشور.</p></div>
+      <div class="card"><span class="fi"><svg class="ic"><use href="#i-reply"/></svg></span><h3>رد علني تلقائي</h3><p class="muted">ردود متنوعة تحت التعليقات تزيد التفاعل وتُظهر للآخرين أن الرابط وصل.</p></div>
+      <div class="card"><span class="fi"><svg class="ic"><use href="#i-inbox"/></svg></span><h3>كلمة في الخاص</h3><p class="muted">يمكن أيضًا أن تعمل الأتمتة عندما يرسل المتابع الكلمة مباشرة في الرسائل.</p></div>
+      <div class="card"><span class="fi"><svg class="ic"><use href="#i-chart"/></svg></span><h3>إحصائيات</h3><p class="muted">عدد التعليقات، الروابط المرسلة، ومن طُلب منهم المتابعة لكل أتمتة.</p></div>
+      <div class="card"><span class="fi"><svg class="ic"><use href="#i-shield"/></svg></span><h3>رسمي وآمن</h3><p class="muted">يعتمد على واجهة Instagram الرسمية من Meta، دون كلمة سر حسابك.</p></div>
+    </div>
+  </section>
+
+  <section id="pricing" class="lsec">
+    <h2>الأسعار</h2>
+    <div class="row" style="justify-content:center;margin-bottom:14px"><label for="cur" style="margin:0">العملة</label><select id="cur" style="width:auto" data-noi18n></select></div>
+    <div class="plans" id="plans"></div>
+    <p class="muted" id="curNote" style="text-align:center;font-size:13px;display:none">الأسعار بالعملات الأخرى تقريبية للعرض. الدفع حاليًا بالدينار الجزائري عبر BaridiMob أو CCP.</p>
     <p class="muted" style="text-align:center;font-size:13px">«جهة الاتصال النشطة» = شخص مختلف تفاعلت معه الأتمتة خلال الشهر.</p>
   </section>
 
-  <section id="auth" class="card" style="max-width:460px;margin:40px auto">
-    <div class="tabs"><button class="on" data-m="signup">حساب جديد</button><button data-m="login">تسجيل الدخول</button></div>
+  <section id="auth" class="card lauth">
+    <div class="seg wide"><button class="on" data-m="signup">حساب جديد</button><button data-m="login">تسجيل الدخول</button></div>
     <form id="authForm">
       <div id="nameRow"><label>الاسم</label><input id="name" autocomplete="name"></div>
       <label>البريد الإلكتروني</label><input id="email" type="email" required autocomplete="email" class="ltr">
       <label>كلمة السر</label><input id="pass" type="password" required minlength="8" autocomplete="current-password" class="ltr">
-      <div class="row" style="margin-top:16px"><button class="btn" id="go">إنشاء الحساب</button><a href="#" id="forgot" class="muted" style="font-size:13px">نسيت كلمة السر؟</a></div>
+      <button class="btn lg wide" id="go" style="margin-top:16px">إنشاء الحساب</button>
+      <div class="row" style="justify-content:center;margin-top:10px"><a href="#" id="forgot" class="muted" style="font-size:13px">نسيت كلمة السر؟</a></div>
       <p id="msg" class="muted"></p>
     </form>
   </section>
@@ -62,8 +101,8 @@ const $ = (id) => document.getElementById(id);
 
 sb.auth.getSession().then(({ data }) => { if (data.session) location.href = "app.html"; });
 
-document.querySelectorAll("#auth .tabs button").forEach((b) => b.onclick = () => {
-  document.querySelectorAll("#auth .tabs button").forEach((x) => x.classList.toggle("on", x === b));
+document.querySelectorAll("#auth .seg button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("#auth .seg button").forEach((x) => x.classList.toggle("on", x === b));
   mode = b.dataset.m; $("nameRow").style.display = mode === "signup" ? "" : "none";
   $("go").textContent = mode === "signup" ? "إنشاء الحساب" : "دخول"; $("msg").textContent = "";
 });
@@ -90,14 +129,43 @@ $("forgot").onclick = async (e) => {
   $("msg").textContent = "أرسلنا رابط إعادة تعيين كلمة السر إلى بريدك.";
 };
 
-sb.from("dm_plans").select("*").order("price_dzd").then(({ data }) => {
-  $("plans").innerHTML = (data || []).map((p) => `
-    <div class="card" style="text-align:center">
-      <h3 style="margin:0">${p.name}</h3>
-      <div class="stat">${p.price_dzd ? p.price_dzd.toLocaleString("fr-FR") + " دج" : "0 دج"}<span class="muted" style="font-size:14px">${p.price_dzd ? " / شهر" : ""}</span></div>
-      <p class="muted">${p.monthly_contacts.toLocaleString("fr-FR")} جهة اتصال نشطة شهريًا<br>${p.max_automations} أتمتة · ${p.max_accounts} حساب إنستغرام<br>التحقق من المتابعة ✅</p>
-    </div>`).join("");
-});
+// prices per currency: DZD is the real price; the others are display prices.
+const PRICES = {
+  DZD: { free: 0, pro: 1500, business: 4000 },
+  EUR: { free: 0, pro: 9, business: 24 },
+};
+const CUR_NAMES = { DZD: "🇩🇿 DZD", EUR: "🇪🇺 EUR" };
+// Algerians (device time zone or language region set to Algeria) see dinars; everyone else sees euros.
+function guessCur() {
+  try { const c = localStorage.getItem("bdm_cur"); if (c && PRICES[c]) return c; } catch (e) {}
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  const langs = (navigator.languages || [navigator.language || ""]).map((l) => l.toLowerCase());
+  return tz === "Africa/Algiers" || langs.some((l) => l.endsWith("-dz")) ? "DZD" : "EUR";
+}
+let cur = guessCur(), plansData = [];
+$("cur").innerHTML = Object.keys(PRICES).map((c) => `<option value="${c}">${CUR_NAMES[c]}</option>`).join("");
+$("cur").value = cur;
+$("cur").onchange = () => { cur = $("cur").value; try { localStorage.setItem("bdm_cur", cur); } catch (e) {} renderPlans(); };
+function money(v) {
+  const lang = document.documentElement.lang || "ar";
+  if (cur === "DZD") return v.toLocaleString("fr-FR") + (lang === "ar" ? " دج" : " DZD");
+  const loc = lang === "ar" ? "ar-u-nu-latn" : lang;
+  try { return new Intl.NumberFormat(loc, { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(v); } catch (e) { return v + " " + cur; }
+}
+function renderPlans() {
+  const data = plansData, mid = data.length > 2 ? data[1].id : null;
+  $("curNote").style.display = cur === "DZD" ? "none" : "";
+  $("plans").innerHTML = data.map((p) => {
+    const v = PRICES[cur] && p.id in PRICES[cur] ? PRICES[cur][p.id] : (cur === "DZD" ? p.price_dzd : null);
+    return `<div class="card plan ${p.id === mid ? "hl" : ""}">
+      <h3>${p.name}</h3>
+      <div class="price"><span data-noi18n>${v == null ? "—" : money(v)}</span>${p.price_dzd ? `<span class="muted" style="font-size:14px"> / <span>شهر</span></span>` : ""}</div>
+      <ul><li>${p.monthly_contacts.toLocaleString("fr-FR")} <span>جهة اتصال نشطة شهريًا</span></li><li>${p.max_automations} <span>أتمتة</span></li><li>${p.max_accounts} <span>حساب إنستغرام</span></li><li>التحقق من المتابعة ✅</li></ul>
+      <a class="btn ${p.id === mid ? "" : "ghost"} wide" href="#auth">ابدأ مجانًا</a>
+    </div>`;
+  }).join("");
+}
+sb.from("dm_plans").select("*").order("price_dzd").then(({ data }) => { plansData = data || []; renderPlans(); });
 </script>
 </body>
 </html>
