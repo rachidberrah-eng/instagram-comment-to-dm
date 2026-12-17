@@ -133,3 +133,42 @@ section > .row h2 { font-size: 18px; }
 /* language switcher lives in the sidebar inside the app */
 .sidefoot #bdmLang { position: static !important; width: 100% !important; background: var(--panel) !important; color: var(--text) !important; border: 1px solid var(--line) !important; }
 @media (max-width: 900px) { .card { padding: 14px; } .kpi .stat { margin: 0 0 4px; } }
+/* landing */
+.landing .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+.lnav { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.lnav .lin { max-width: 1120px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 8px; }
+.lnav .brand { text-decoration: none; color: var(--text); }
+.btn.lg { padding: 12px 20px; font-size: 16px; }
+.lhero { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr); gap: 40px; align-items: center; padding: 56px 0 40px; }
+.lhero h1 { font-size: clamp(30px, 4.4vw, 48px); line-height: 1.25; margin: 0 0 16px; letter-spacing: -.5px; }
+.lhero h1 em { font-style: normal; color: var(--p); }
+.lead { font-size: 18px; color: var(--muted); margin: 0 0 24px; max-width: 600px; }
+.ticks { list-style: none; padding: 0; margin: 20px 0 0; display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
+.ticks li { display: flex; align-items: center; gap: 6px; } .ticks .ic { color: var(--ok); }
+.demo { display: flex; justify-content: center; }
+.dphone { width: 300px; background: #000; border-radius: 34px; padding: 18px 14px 22px; border: 8px solid #1e293b; box-shadow: 0 30px 60px -20px rgba(15,23,42,.35); }
+.dphone .dl { color: #9aa4b2; font-size: 12px; margin: 10px 0 2px; border-top: 1px solid #222; padding-top: 8px; }
+.dphone .dl:first-child { border: 0; margin-top: 0; padding-top: 0; }
+.lsec { padding: 36px 0; }
+.lsec h2 { text-align: center; font-size: 28px; margin: 0 0 22px; }
+.steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.num { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--p); color: #fff; font-weight: 700; margin-bottom: 8px; }
+.feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.feats p, .steps3 p { margin: 4px 0 0; }
+.fi { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--p-soft); color: var(--p); margin-bottom: 10px; }
+.fi .ic { width: 20px; height: 20px; }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 12px; }
+.plan { display: flex; flex-direction: column; gap: 8px; }
+.plan.hl { border: 2px solid var(--p); }
+.plan .price { font-size: 30px; font-weight: 700; }
+.plan ul { list-style: none; padding: 0; margin: 0 0 8px; flex: 1; color: var(--muted); font-size: 14px; }
+.plan li { padding: 5px 0; border-bottom: 1px solid var(--line); }
+.lauth { max-width: 440px; margin: 30px auto 50px; }
+.seg.wide { display: flex; } .seg.wide button { flex: 1; padding: 7px; }
+@media (max-width: 860px) {
+  .lhero { grid-template-columns: 1fr; padding-top: 30px; gap: 26px; }
+  .steps3, .feats { grid-template-columns: 1fr; }
+  .lnav .btn.ghost { display: none; }
+  .landing .wrap { padding: 0 14px; }
+  #bdmLang { bottom: 10px !important; }
+}
