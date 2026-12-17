@@ -133,20 +133,14 @@ $("forgot").onclick = async (e) => {
 const PRICES = {
   DZD: { free: 0, pro: 1500, business: 4000 },
   EUR: { free: 0, pro: 9, business: 24 },
-  USD: { free: 0, pro: 10, business: 26 },
-  MAD: { free: 0, pro: 99, business: 259 },
-  TND: { free: 0, pro: 29, business: 79 },
-  SAR: { free: 0, pro: 39, business: 99 },
-  AED: { free: 0, pro: 39, business: 99 },
 };
-const CUR_NAMES = { DZD: "🇩🇿 DZD", EUR: "🇪🇺 EUR", USD: "🇺🇸 USD", MAD: "🇲🇦 MAD", TND: "🇹🇳 TND", SAR: "🇸🇦 SAR", AED: "🇦🇪 AED" };
+const CUR_NAMES = { DZD: "🇩🇿 DZD", EUR: "🇪🇺 EUR" };
+// Algerians (device time zone or language region set to Algeria) see dinars; everyone else sees euros.
 function guessCur() {
   try { const c = localStorage.getItem("bdm_cur"); if (c && PRICES[c]) return c; } catch (e) {}
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-  const map = { "Africa/Algiers": "DZD", "Africa/Casablanca": "MAD", "Africa/El_Aaiun": "MAD", "Africa/Tunis": "TND", "Asia/Riyadh": "SAR", "Asia/Dubai": "AED" };
-  if (map[tz]) return map[tz];
-  if (tz.startsWith("Europe/")) return "EUR";
-  return "USD";
+  const langs = (navigator.languages || [navigator.language || ""]).map((l) => l.toLowerCase());
+  return tz === "Africa/Algiers" || langs.some((l) => l.endsWith("-dz")) ? "DZD" : "EUR";
 }
 let cur = guessCur(), plansData = [];
 $("cur").innerHTML = Object.keys(PRICES).map((c) => `<option value="${c}">${CUR_NAMES[c]}</option>`).join("");
