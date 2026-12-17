@@ -140,7 +140,9 @@ function guessCur() {
   try { const c = localStorage.getItem("bdm_cur"); if (c && PRICES[c]) return c; } catch (e) {}
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
   const langs = (navigator.languages || [navigator.language || ""]).map((l) => l.toLowerCase());
-  return tz === "Africa/Algiers" || langs.some((l) => l.endsWith("-dz")) ? "DZD" : "EUR";
+  // Many Algerian Windows PCs use "West Central Africa" (Africa/Lagos) as their time zone.
+  const lagosArFr = tz === "Africa/Lagos" && langs.some((l) => l.startsWith("ar") || l.startsWith("fr"));
+  return tz === "Africa/Algiers" || lagosArFr || langs.some((l) => l.endsWith("-dz")) ? "DZD" : "EUR";
 }
 let cur = guessCur(), plansData = [];
 $("cur").innerHTML = Object.keys(PRICES).map((c) => `<option value="${c}">${CUR_NAMES[c]}</option>`).join("");
