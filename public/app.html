@@ -197,14 +197,15 @@
   <section id="t-billing" style="display:none">
     <div class="grid g2">
       <div class="card">
-        <h2 style="margin-top:0">رقّ اشتراكك — الدفع بالدينار</h2>
+        <h2 style="margin-top:0">رقّ اشتراكك</h2>
+        <label>العملة</label><div class="seg" id="bCur"><button data-c="DZD">🇩🇿 دينار (DZD)</button><button data-c="EUR">🇪🇺 يورو (EUR)</button></div>
         <label>الخطة</label><select id="bPlan"></select>
         <label>المدة</label><select id="bMonths"><option value="1">شهر</option><option value="3">3 أشهر</option><option value="6">6 أشهر</option><option value="12">سنة</option></select>
         <div class="stat" id="bTotal" style="margin:10px 0">—</div>
         <div class="card" style="background:#ffffff;color:#111111;font-weight:600;font-size:15px;line-height:1.8;white-space:pre-wrap" id="bInstr">…</div>
         <a id="bImgLink" target="_blank" style="display:none"><img id="bImg" alt="مثال ملء صك الحوالة البريدية CCP" style="width:100%;border-radius:10px;margin-top:8px;border:1px solid var(--line)"></a>
         <div class="warnx" id="bImgNote" style="display:none">⚠️ المبلغ المكتوب في الصورة مثال فقط. اكتب في الصك «المبلغ المطلوب» الظاهر أعلاه.</div>
-        <label style="margin-top:10px">صورة وصل الدفع (BaridiMob أو CCP أو CIB)</label>
+        <label style="margin-top:10px">صورة وصل الدفع</label>
         <input type="file" id="bFile" accept="image/*,application/pdf">
         <div class="row" style="margin-top:10px"><button class="btn" id="bSend">إرسال الوصل</button><span class="muted" id="bMsg"></span></div>
         <div class="hint">يُفعَّل اشتراكك بعد مراجعة الوصل (عادة في نفس اليوم).</div>
@@ -232,8 +233,9 @@
     <div class="card"><h3 style="margin-top:0">طلبات شراء النقاط</h3><div id="creditRows" class="muted">…</div></div>
     <div class="card"><h3 style="margin-top:0">وصولات الدفع</h3><div id="payRows" class="muted">…</div></div>
     <div class="card"><h3 style="margin-top:0">تعليمات الدفع التي يراها المشتركون</h3>
-      <div class="hint">اكتب هنا بنفسك رقم حساب BaridiMob أو CCP واسم صاحبه. لا ترسله في المحادثة.</div>
-      <textarea id="payInstr" rows="5"></textarea><button class="btn small" id="payInstrSave" style="margin-top:6px">حفظ</button></div>
+      <div class="hint">اكتب هنا بنفسك معلومات الدفع. لا ترسلها في المحادثة.</div>
+      <label>بالدينار (BaridiMob / CCP)</label><textarea id="payInstr" rows="5"></textarea>
+      <label>باليورو</label><textarea id="payInstrEur" rows="5"></textarea><button class="btn small" id="payInstrSave" style="margin-top:6px">حفظ</button></div>
     <div class="card"><table><thead><tr><th>البريد</th><th>الاسم</th><th>الخطة</th><th>تنتهي في</th><th></th></tr></thead><tbody id="adminRows"></tbody></table></div></section>
   <footer><a href="privacy.html">سياسة الخصوصية</a> · <a href="terms.html">الشروط</a></footer>
   </div>
@@ -704,20 +706,36 @@ $("aiTry").onclick = async () => {
 // ---------- billing (dinars) ----------
 const PAYST = { pending: "⏳ قيد المراجعة", approved: "✅ مقبول", rejected: "❌ مرفوض" };
 let plansCache = [];
+const isDZ = () => { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; const L = (navigator.languages || [navigator.language || ""]).map((l) => l.toLowerCase()); return tz === "Africa/Algiers" || (tz === "Africa/Lagos" && L.some((l) => l.startsWith("ar") || l.startsWith("fr"))) || L.some((l) => l.endsWith("-dz")); };
+let bCur = (() => { try { const c = localStorage.getItem("bdm_cur"); if (c === "DZD" || c === "EUR") return c; } catch (e) {} return isDZ() ? "DZD" : "EUR"; })();
+let payPub = {};
+const priceOf = (p, c = bCur) => c === "EUR" ? Number(p.price_eur || 0) : p.price_dzd;
+const moneyC = (v, c = bCur) => c === "EUR" ? Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " €" : Number(v).toLocaleString("fr-FR") + " دج";
+const payAmt = (p) => p.currency === "EUR" ? moneyC(p.amount_eur || 0, "EUR") : moneyC(p.amount_dzd, "DZD");
+document.querySelectorAll("#bCur button").forEach((b) => b.onclick = () => { bCur = b.dataset.c; try { localStorage.setItem("bdm_cur", bCur); } catch (e) {} renderBilling(); });
 async function loadBilling() {
   const [{ data: plans }, { data: pub }, { data: pays }] = await Promise.all([
     sb.from("dm_plans").select("*").gt("price_dzd", 0).order("price_dzd"),
-    sb.from("dm_public").select("key, value").in("key", ["pay_instructions", "pay_image"]),
+    sb.from("dm_public").select("key, value").in("key", ["pay_instructions", "pay_instructions_eur", "pay_image"]),
     sb.from("dm_payments").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false })]);
   plansCache = plans || [];
-  $("bPlan").innerHTML = plansCache.map((p) => `<option value="${p.id}">${esc(p.name)} — ${p.price_dzd.toLocaleString("fr-FR")} دج/شهر — ${p.monthly_contacts.toLocaleString("fr-FR")} جهة اتصال</option>`).join("");
-  const P = Object.fromEntries((pub || []).map((r) => [r.key, r.value]));
-  $("bInstr").textContent = P.pay_instructions || "تعليمات الدفع غير متوفرة بعد — راسلنا.";
-  if (/^https:\/\//.test(P.pay_image || "")) { $("bImg").src = P.pay_image; $("bImgLink").href = P.pay_image; $("bImgLink").style.display = ""; $("bImgNote").style.display = ""; }
-  $("bList").innerHTML = (pays || []).map((p) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${PAYST[p.status]}</b> · ${esc(p.plan)} · ${p.months} شهر · ${p.amount_dzd.toLocaleString("fr-FR")} دج<div class="hint">${fmt(p.created_at)}${p.note ? " — " + esc(p.note) : ""}</div></div>`).join("") || '<div class="muted">لا شيء بعد.</div>';
+  payPub = Object.fromEntries((pub || []).map((r) => [r.key, r.value]));
+  $("bList").innerHTML = (pays || []).map((p) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${PAYST[p.status]}</b> · ${esc(p.plan)} · ${p.months} <span>شهر</span> · <span data-noi18n>${payAmt(p)}</span><div class="hint">${fmt(p.created_at)}${p.note ? " — " + esc(p.note) : ""}</div></div>`).join("") || '<div class="muted">لا شيء بعد.</div>';
+  renderBilling();
+}
+function renderBilling() {
+  document.querySelectorAll("#bCur button").forEach((x) => x.classList.toggle("on", x.dataset.c === bCur));
+  const sel = $("bPlan").value;
+  $("bPlan").innerHTML = plansCache.map((p) => `<option value="${p.id}">${esc(p.name)} — ${moneyC(priceOf(p))} / شهر — ${p.monthly_contacts.toLocaleString("fr-FR")} جهة اتصال</option>`).join("");
+  if (sel) $("bPlan").value = sel;
+  const instr = bCur === "EUR" ? payPub.pay_instructions_eur : payPub.pay_instructions;
+  $("bInstr").textContent = instr || "تعليمات الدفع غير متوفرة بعد — راسلنا.";
+  const showImg = bCur === "DZD" && /^https:\/\//.test(payPub.pay_image || "");
+  if (showImg) { $("bImg").src = payPub.pay_image; $("bImgLink").href = payPub.pay_image; }
+  $("bImgLink").style.display = showImg ? "" : "none"; $("bImgNote").style.display = showImg ? "" : "none";
   bTotal();
 }
-function bTotal() { const p = plansCache.find((x) => x.id === $("bPlan").value); $("bTotal").textContent = p ? "المبلغ المطلوب: " + (p.price_dzd * +$("bMonths").value).toLocaleString("fr-FR") + " دج" : "—"; }
+function bTotal() { const p = plansCache.find((x) => x.id === $("bPlan").value); $("bTotal").textContent = p ? "المبلغ المطلوب: " + moneyC(priceOf(p) * +$("bMonths").value) : "—"; }
 $("bPlan").onchange = bTotal; $("bMonths").onchange = bTotal;
 $("bSend").onclick = async () => {
   const f = $("bFile").files[0]; if (!f) return $("bMsg").textContent = "اختر صورة الوصل.";
@@ -726,7 +744,7 @@ $("bSend").onclick = async () => {
   const path = `${session.user.id}/${Date.now()}.${(f.name.split(".").pop() || "jpg").toLowerCase()}`;
   const up = await sb.storage.from("receipts").upload(path, f, { contentType: f.type });
   if (up.error) { $("bSend").disabled = false; return $("bMsg").textContent = "خطأ: " + up.error.message; }
-  const { error } = await sb.from("dm_payments").insert({ user_id: session.user.id, plan: $("bPlan").value, months: +$("bMonths").value, amount_dzd: 0, receipt_path: path });
+  const { error } = await sb.from("dm_payments").insert({ user_id: session.user.id, plan: $("bPlan").value, months: +$("bMonths").value, amount_dzd: 0, currency: bCur, receipt_path: path });
   $("bSend").disabled = false;
   $("bMsg").textContent = error ? "خطأ: " + error.message : "✅ أُرسل. سنفعّل اشتراكك بعد المراجعة.";
   $("bFile").value = ""; loadBilling();
@@ -734,13 +752,13 @@ $("bSend").onclick = async () => {
 async function loadPayAdmin() {
   const [{ data: pays }, { data: pub }, { data: profs }] = await Promise.all([
     sb.from("dm_payments").select("*").order("created_at", { ascending: false }).limit(100),
-    sb.from("dm_public").select("value").eq("key", "pay_instructions").maybeSingle(),
+    sb.from("dm_public").select("key, value").in("key", ["pay_instructions", "pay_instructions_eur"]),
     sb.from("dm_profiles").select("user_id, email")]);
-  $("payInstr").value = pub?.value || "";
+  const PP = Object.fromEntries((pub || []).map((r) => [r.key, r.value])); $("payInstr").value = PP.pay_instructions || ""; $("payInstrEur").value = PP.pay_instructions_eur || "";
   const mail = Object.fromEntries((profs || []).map((p) => [p.user_id, p.email]));
   const rows = await Promise.all((pays || []).map(async (p) => {
     const { data: u } = await sb.storage.from("receipts").createSignedUrl(p.receipt_path, 3600);
-    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)" data-p="${p.id}"><div class="row"><b>${PAYST[p.status]}</b><span class="ltr">${esc(mail[p.user_id] || "")}</span><span>${esc(p.plan)} · ${p.months} شهر · ${p.amount_dzd.toLocaleString("fr-FR")} دج</span><div class="spacer"></div>
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)" data-p="${p.id}"><div class="row"><b>${PAYST[p.status]}</b><span class="ltr">${esc(mail[p.user_id] || "")}</span><span>${esc(p.plan)} · ${p.months} شهر · ${payAmt(p)}</span><div class="spacer"></div>
       ${u?.signedUrl ? `<a class="btn ghost small" target="_blank" href="${u.signedUrl}">الوصل</a>` : ""}
       ${p.status === "pending" ? `<button class="btn small" data-ok="${p.id}">قبول</button><button class="btn danger small" data-no="${p.id}">رفض</button>` : ""}</div><div class="hint">${fmt(p.created_at)}</div></div>`;
   }));
@@ -753,7 +771,8 @@ $("payRows").onclick = async (e) => {
   toast(error ? "خطأ: " + error.message : ok ? "✅ فُعّل الاشتراك" : "تم الرفض"); loadPayAdmin(); if (ok) loadAdmin();
 };
 $("payInstrSave").onclick = async () => {
-  const { error } = await sb.from("dm_public").upsert({ key: "pay_instructions", value: $("payInstr").value, updated_at: new Date().toISOString() });
+  const now = new Date().toISOString();
+  const { error } = await sb.from("dm_public").upsert([{ key: "pay_instructions", value: $("payInstr").value, updated_at: now }, { key: "pay_instructions_eur", value: $("payInstrEur").value, updated_at: now }]);
   toast(error ? "خطأ: " + error.message : "تم الحفظ");
 };
 

@@ -129,10 +129,7 @@ $("forgot").onclick = async (e) => {
 };
 
 // prices per currency: DZD is the real price; the others are display prices.
-const PRICES = {
-  DZD: { free: 0, pro: 1500, business: 4000 },
-  EUR: { free: 0, pro: 9, business: 24 },
-};
+const PRICES = { DZD: 1, EUR: 1 }; // prices come from dm_plans (price_dzd, price_eur)
 const CUR_NAMES = { DZD: "🇩🇿 DZD", EUR: "🇪🇺 EUR" };
 // Algerians (device time zone or language region set to Algeria) see dinars; everyone else sees euros.
 function guessCur() {
@@ -156,7 +153,7 @@ function money(v) {
 function renderPlans() {
   const data = plansData, mid = data.length > 2 ? data[1].id : null;
   $("plans").innerHTML = data.map((p) => {
-    const v = PRICES[cur] && p.id in PRICES[cur] ? PRICES[cur][p.id] : (cur === "DZD" ? p.price_dzd : null);
+    const v = cur === "EUR" ? Number(p.price_eur || 0) : p.price_dzd;
     return `<div class="card plan ${p.id === mid ? "hl" : ""}">
       <h3>${p.name}</h3>
       <div class="price"><span data-noi18n>${v == null ? "—" : money(v)}</span>${p.price_dzd ? `<span class="muted" style="font-size:14px"> / <span>شهر</span></span>` : ""}</div>
