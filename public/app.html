@@ -78,15 +78,18 @@
   <section id="t-publish" style="display:none">
     <div class="grid g2">
       <div class="card">
-        <h3 style="margin-top:0">ريل جديد</h3>
-        <label>الفيديو (MP4، عمودي 9:16، حتى 100 ميغابايت)</label>
+        <h3 style="margin-top:0">منشور جديد</h3>
+        <label>النوع</label>
+        <div class="row"><label class="row" style="font-weight:400;margin:0"><input type="radio" name="pbType" value="REELS" checked style="width:auto"> ريل</label><label class="row" style="font-weight:400;margin:0"><input type="radio" name="pbType" value="STORIES" style="width:auto"> ستوري</label></div>
+        <label id="pbFileLbl">الفيديو (MP4، عمودي 9:16، حتى 100 ميغابايت)</label>
         <input type="file" id="pbFile" accept="video/mp4,video/quicktime">
-        <label>النص (Caption)</label>
-        <textarea id="pbCaption" rows="6" placeholder="النص والهاشتاغات… مثال: علّق «سقوط» وتصلك المجلة في الخاص"></textarea>
+        <div id="pbCapBox"><label>النص (Caption)</label>
+        <textarea id="pbCaption" rows="6" placeholder="النص والهاشتاغات… مثال: علّق «سقوط» وتصلك المجلة في الخاص"></textarea></div>
         <label>موعد النشر</label>
         <div class="row"><input type="datetime-local" id="pbWhen" style="flex:1"><button class="btn ghost small" id="pbNow">الآن</button><button class="btn ghost small" id="pb20">اليوم 20:00</button></div>
         <div class="hint">اتركه فارغًا للنشر فورًا. التوقيت حسب ساعة جهازك.</div>
-        <label class="row" style="font-weight:400"><input type="checkbox" id="pbFeed" checked style="width:auto"> يظهر أيضًا في شبكة المنشورات (Feed)</label>
+        <label class="row" style="font-weight:400" id="pbFeedLbl"><input type="checkbox" id="pbFeed" checked style="width:auto"> يظهر أيضًا في شبكة المنشورات (Feed)</label>
+        <div class="hint" id="pbStoryHint" style="display:none">الستوري بلا نص: اكتب ما تريد داخل الصورة أو الفيديو. الصورة تُحوَّل تلقائيًا إلى JPEG، والأفضل أن تكون عمودية 1080×1920.</div>
         <div class="row" style="margin-top:12px"><button class="btn" id="pbGo">جدولة / نشر</button></div>
         <div class="hint" id="pbMsg"></div>
         <div class="bar" style="margin-top:8px"><i id="pbBar" style="width:0"></i></div>
@@ -699,7 +702,7 @@ async function loadPosts() {
   const r = await call("ig-publish", { action: "list" });
   const items = r.items || [];
   $("pbList").innerHTML = items.length ? items.map((p) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
-    <div class="row"><b>${PST[p.status] || p.status}</b><span class="muted">${fmt(p.scheduled_at)}</span><div class="spacer"></div>
+    <div class="row"><b>${PST[p.status] || p.status}</b><span class="pill">${p.media_type === "STORIES" ? "ستوري" : "ريل"}</span><span class="muted">${fmt(p.scheduled_at)}</span><div class="spacer"></div>
     ${p.permalink ? `<a class="btn ghost small" target="_blank" href="${esc(p.permalink)}">فتح</a>` : ""}
     ${p.status === "scheduled" ? `<button class="btn ghost small" data-cancel="${p.id}">إلغاء</button>` : ""}
     ${p.status === "processing" ? `<button class="btn ghost small" data-check="${p.id}">تحديث</button>` : ""}</div>
@@ -716,20 +719,42 @@ const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.g
 $("pbNow").onclick = () => $("pbWhen").value = "";
 $("pb20").onclick = () => { const d = new Date(); d.setHours(20, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); $("pbWhen").value = localInput(d); };
 $("pbReconnect").onclick = async () => { const r = await call("ig-oauth", { reconnect: true }); if (r.url) location.href = r.url; else toast("تعذر بدء الربط"); };
+const pbType = () => (document.querySelector('input[name="pbType"]:checked') || {}).value || "REELS";
+document.querySelectorAll('input[name="pbType"]').forEach((r) => r.onchange = () => {
+  const story = pbType() === "STORIES";
+  $("pbFileLbl").textContent = story ? "صورة (JPG/PNG) أو فيديو (MP4)، عمودي 9:16" : "الفيديو (MP4، عمودي 9:16، حتى 100 ميغابايت)";
+  $("pbFile").accept = story ? "image/jpeg,image/png,image/webp,video/mp4,video/quicktime" : "video/mp4,video/quicktime";
+  $("pbCapBox").style.display = story ? "none" : ""; $("pbFeedLbl").style.display = story ? "none" : ""; $("pbStoryHint").style.display = story ? "" : "none";
+});
+// Instagram accepts only JPEG images: convert any picture to JPEG in the browser
+function toJpeg(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => { const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
+      c.toBlob((b) => { URL.revokeObjectURL(url); b ? res(b) : rej(new Error("تعذر تحويل الصورة")); }, "image/jpeg", 0.92); };
+    img.onerror = () => rej(new Error("صورة غير صالحة")); img.src = url;
+  });
+}
 $("pbGo").onclick = async () => {
   if (!account) return toast("اربط حساب إنستغرام أولًا");
-  const f = $("pbFile").files[0]; if (!f) { $("pbMsg").textContent = "اختر الفيديو."; return; }
-  if (f.size > 100 * 1024 * 1024) { $("pbMsg").textContent = "الفيديو أكبر من 100 ميغابايت."; return; }
+  let f = $("pbFile").files[0]; const type = pbType();
+  if (!f) { $("pbMsg").textContent = type === "STORIES" ? "اختر الصورة أو الفيديو." : "اختر الفيديو."; return; }
+  const isImg = (f.type || "").startsWith("image/");
+  if (isImg && type !== "STORIES") { $("pbMsg").textContent = "الريل يحتاج فيديو."; return; }
+  if (f.size > 100 * 1024 * 1024) { $("pbMsg").textContent = "الملف أكبر من 100 ميغابايت."; return; }
   const when = $("pbWhen").value ? new Date($("pbWhen").value) : null;
   $("pbGo").disabled = true; $("pbBar").style.width = "10%";
   try {
-    $("pbMsg").textContent = "جارٍ رفع الفيديو…";
-    const u = await call("ig-publish", { action: "upload_url", account_id: account.id, ext: (f.name.split(".").pop() || "mp4").toLowerCase() });
+    $("pbMsg").textContent = "جارٍ رفع الملف…";
+    if (isImg) f = await toJpeg(f);
+    const ext = isImg ? "jpg" : ($("pbFile").files[0].name.split(".").pop() || "mp4").toLowerCase();
+    const u = await call("ig-publish", { action: "upload_url", account_id: account.id, ext });
     if (u.error) throw new Error(u.error);
-    const { error } = await sb.storage.from("posts").uploadToSignedUrl(u.path, u.token, f, { contentType: f.type || "video/mp4" });
+    const { error } = await sb.storage.from("posts").uploadToSignedUrl(u.path, u.token, f, { contentType: isImg ? "image/jpeg" : (f.type || "video/mp4") });
     if (error) throw error;
     $("pbBar").style.width = "60%";
-    const r = await call("ig-publish", { action: "create", account_id: account.id, path: u.path, caption: $("pbCaption").value, share_to_feed: $("pbFeed").checked, scheduled_at: when ? when.toISOString() : null });
+    const r = await call("ig-publish", { action: "create", account_id: account.id, path: u.path, media_type: type, caption: type === "STORIES" ? "" : $("pbCaption").value, share_to_feed: type === "STORIES" ? false : $("pbFeed").checked, scheduled_at: when ? when.toISOString() : null });
     if (r.error) throw new Error(r.error);
     $("pbBar").style.width = "100%";
     $("pbMsg").textContent = r.status === "scheduled" ? "✅ جُدول، سيُنشر تلقائيًا في موعده." : r.status === "error" ? "❌ فشل — انظر القائمة." : "⏳ أُرسل إلى إنستغرام ويُعالج الآن، سيُنشر خلال دقائق.";

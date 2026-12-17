@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
         return json({ id: p.id, status: state });
       }
       case "list": {
-        const { data } = await userDb.from("dm_posts").select("id, account_id, caption, scheduled_at, status, permalink, error, created_at").order("scheduled_at", { ascending: false }).limit(50);
+        const { data } = await userDb.from("dm_posts").select("id, account_id, media_type, caption, scheduled_at, status, permalink, error, created_at").order("scheduled_at", { ascending: false }).limit(50);
         return json({ items: data ?? [] });
       }
       case "cancel": {
