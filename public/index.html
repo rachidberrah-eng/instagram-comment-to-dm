@@ -72,7 +72,6 @@
     <h2>الأسعار</h2>
     <div class="row" style="justify-content:center;margin-bottom:14px"><label for="cur" style="margin:0">العملة</label><select id="cur" style="width:auto" data-noi18n></select></div>
     <div class="plans" id="plans"></div>
-    <p class="muted" id="curNote" style="text-align:center;font-size:13px;display:none">الأسعار بالعملات الأخرى تقريبية للعرض. الدفع حاليًا بالدينار الجزائري عبر BaridiMob أو CCP.</p>
     <p class="muted" style="text-align:center;font-size:13px">«جهة الاتصال النشطة» = شخص مختلف تفاعلت معه الأتمتة خلال الشهر.</p>
   </section>
 
@@ -156,7 +155,6 @@ function money(v) {
 }
 function renderPlans() {
   const data = plansData, mid = data.length > 2 ? data[1].id : null;
-  $("curNote").style.display = cur === "DZD" ? "none" : "";
   $("plans").innerHTML = data.map((p) => {
     const v = PRICES[cur] && p.id in PRICES[cur] ? PRICES[cur][p.id] : (cur === "DZD" ? p.price_dzd : null);
     return `<div class="card plan ${p.id === mid ? "hl" : ""}">
