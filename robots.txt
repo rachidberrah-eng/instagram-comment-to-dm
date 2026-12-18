@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /tmp/
+Disallow: /studio/
+
+Sitemap: https://dm.berrah.app/sitemap.xml
