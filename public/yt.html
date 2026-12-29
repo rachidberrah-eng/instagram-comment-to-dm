@@ -37,6 +37,9 @@
       <div class="hint" id="keyStatus"></div>
       <div class="row" style="margin-top:8px"><input id="ytKey" type="password" class="ltr" placeholder="YouTube Data API key" style="flex:1" autocomplete="off"><button class="btn" data-save="yt_api_key" data-in="ytKey">حفظ</button></div>
       <div class="row" style="margin-top:8px"><input id="gmKey" type="password" class="ltr" placeholder="Gemini API key" style="flex:1" autocomplete="off"><button class="btn" data-save="gemini_api_key" data-in="gmKey">حفظ</button></div>
+      <h4 style="margin-bottom:4px">Google OAuth (رفع الفيديوهات إلى يوتيوب)</h4>
+      <div class="row" style="margin-top:4px"><input id="gcId" class="ltr" placeholder="Client ID (…apps.googleusercontent.com)" style="flex:1" autocomplete="off"><button class="btn" data-save="google_client_id" data-in="gcId">حفظ</button></div>
+      <div class="row" style="margin-top:8px"><input id="gcSecret" type="password" class="ltr" placeholder="Client secret" style="flex:1" autocomplete="off"><button class="btn" data-save="google_client_secret" data-in="gcSecret">حفظ</button></div>
       <h4 style="margin-bottom:4px">Kaggle (بطاقة رسومات مجانية)</h4>
       <div class="row" style="margin-top:4px"><input id="kgUser" class="ltr" placeholder="Kaggle username" style="flex:1" autocomplete="off"><button class="btn" data-save="kaggle_username" data-in="kgUser">حفظ</button></div>
       <div class="row" style="margin-top:8px"><input id="kgTok" type="password" class="ltr" placeholder="KGAT_… (Kaggle API token)" style="flex:1" autocomplete="off"><button class="btn" data-save="kaggle_token" data-in="kgTok">حفظ</button></div>
@@ -44,12 +47,41 @@
 
     <div class="tabs" id="tabs">
       <button class="on" data-t="radar">📡 رادار المنافسين</button>
+      <button data-t="up">⬆️ رفع إلى يوتيوب</button>
       <button data-t="studio">🎬 الاستوديو</button>
       <button data-t="kw">🔎 الكلمات المفتاحية</button>
       <button data-t="ch">📊 تحليل القناة</button>
       <button data-t="ai">✍️ العناوين والأوصاف</button>
       <button data-t="ig">📸 منافسو إنستغرام</button>
     </div>
+
+
+    <section id="t-up" style="display:none">
+      <div class="grid g2">
+        <div class="card">
+          <h3 style="margin-top:0">قنواتي على يوتيوب</h3>
+          <div id="upChannels" class="muted">جارٍ التحميل…</div>
+          <div class="row" style="margin-top:10px"><button class="btn" id="upConnect">ربط قناة يوتيوب</button></div>
+          <div class="hint" id="upConnMsg"></div>
+          <p class="hint" style="margin-top:10px">نطلب إذن «رفع الفيديوهات» و«قراءة معلومات القناة» فقط. يمكنك سحب الإذن في أي وقت من <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">حسابك في Google</a>.</p>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">رفع فيديو</h3>
+          <label>القناة</label><select id="upCh"></select>
+          <label>الفيديو (MP4 أو MOV)</label><input type="file" id="upFile" accept="video/mp4,video/quicktime,video/*">
+          <label>العنوان (100 حرف كحد أقصى)</label><input id="upTitle" maxlength="100">
+          <label>الوصف</label><textarea id="upDesc" maxlength="5000" placeholder="يمكنك إضافة الفصول هنا: 00:00 مقدمة"></textarea>
+          <label>الوسوم (مفصولة بفواصل)</label><input id="upTags" placeholder="فيزياء, بكالوريا 2027, المتابعة الزمنية">
+          <label>الظهور</label>
+          <select id="upPriv"><option value="unlisted">غير مُدرج (بالرابط فقط)</option><option value="private">خاص</option><option value="public">عام</option></select>
+          <label>الصورة المصغّرة (اختياري، JPG/PNG حتى 2 ميغابايت)</label><input type="file" id="upThumb" accept="image/jpeg,image/png">
+          <div class="row" style="margin-top:12px"><button class="btn" id="upGo">ارفع إلى يوتيوب</button><button class="btn ghost" id="upStop" style="display:none">إيقاف</button></div>
+          <div class="bar" style="margin-top:10px"><i id="upBar" style="width:0"></i></div>
+          <div class="hint" id="upMsg"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px"><h3 style="margin-top:0">آخر الرفعات</h3><div id="upRecent" class="muted">لا شيء بعد.</div></div>
+    </section>
 
     <section id="t-ig" style="display:none">
       <div class="card"><h3 style="margin-top:0">مقارنة أسبوعية مع منافسيك على إنستغرام</h3>
@@ -197,8 +229,9 @@ document.querySelectorAll("[data-save]").forEach((b) => b.onclick = async () => 
 $("tabs").onclick = (e) => {
   const t = e.target.dataset.t; if (!t) return;
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  ["radar", "studio", "kw", "ch", "ai", "ig"].forEach((x) => $("t-" + x).style.display = x === t ? "" : "none");
+  ["radar", "up", "studio", "kw", "ch", "ai", "ig"].forEach((x) => $("t-" + x).style.display = x === t ? "" : "none");
   if (t === "ig") loadIg();
+  if (t === "up") upLoad();
 };
 
 // ---------- Instagram competitors ----------
@@ -456,6 +489,118 @@ $("stGo").onclick = async () => {
   } catch (e) { $("stMsg").textContent = "خطأ: " + (/too new/i.test(e.message) ? "حساب Kaggle جديد ولا يسمح بالتشغيل بعد. جرّب غدًا." : e.message); }
   $("stGo").disabled = false;
 };
+
+// ---------- upload to YouTube (resumable, straight from the browser to Google) ----------
+const UPERR = { no_google_client: "أضف Client ID و Client secret الخاصين بـ Google في ⚙️ المفاتيح أولًا.", channel_not_connected: "القناة غير مربوطة.", revoked: "سُحب الإذن من Google. اربط القناة من جديد.",
+  user_quota: "بلغت حدّ اليوم (3 فيديوهات). حاول غدًا.", app_quota: "بلغت المنصة حدّ يوتيوب اليومي. حاول غدًا.", not_logged_in: "سجّل الدخول أولًا." };
+const YTERR = { denied: "ألغيت الربط.", scope: "لم تمنح إذن رفع الفيديوهات. أعد الربط ووافق على كل الأذونات.", no_channel: "هذا الحساب ليس له قناة يوتيوب.", taken: "هذه القناة مربوطة بحساب آخر.", no_refresh: "أعد الربط من جديد.", state: "انتهت مهلة الربط، أعد المحاولة.", failed: "تعذّر الربط، أعد المحاولة." };
+async function up(body) {
+  const { data, error } = await sb.functions.invoke("yt-upload", { body });
+  if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(UPERR[m] || m); }
+  return data;
+}
+let upAbort = null;
+async function upLoad() {
+  try {
+    const d = await up({ action: "channels" });
+    if (!d.configured) $("upConnMsg").textContent = UPERR.no_google_client;
+    $("upChannels").innerHTML = d.items.length ? d.items.map((c) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${c.thumbnail ? `<img src="${esc(c.thumbnail)}" style="width:28px;border-radius:50%;vertical-align:middle"> ` : ""}${esc(c.title)} ${c.status === "revoked" ? '<span class="bad">(الإذن مسحوب)</span>' : ""}</span><button class="btn ghost small" data-disc="${esc(c.channel_id)}">فصل</button></div>`).join("") : "لا توجد قناة مربوطة.";
+    $("upCh").innerHTML = d.items.filter((c) => c.status === "active").map((c) => `<option value="${esc(c.channel_id)}">${esc(c.title)}</option>`).join("");
+    $("upRecent").innerHTML = d.recent.length ? d.recent.map((r) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)">${r.video_id ? `<a href="https://youtu.be/${esc(r.video_id)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title)} <span class="muted">· ${esc(r.privacy_after || r.privacy)} · ${r.status === "done" ? "✅" : r.status === "failed" ? "❌" : "…"} · ${new Date(r.created_at).toLocaleString("fr-FR")}</span></div>`).join("") : "لا شيء بعد.";
+    $("upMsg").textContent = `رفعات اليوم: ${d.today} من ${d.per_day}`;
+    document.querySelectorAll("[data-disc]").forEach((b) => b.onclick = async () => {
+      if (!confirm("فصل هذه القناة؟ سيُسحب إذن Berrah DM من حساب Google.")) return;
+      await up({ action: "disconnect", channel: b.dataset.disc }); upLoad();
+    });
+  } catch (e) { $("upChannels").textContent = e.message; }
+}
+$("upConnect").onclick = async () => {
+  try { const { url } = await up({ action: "connect" }); location.href = url; } catch (e) { $("upConnMsg").textContent = e.message; }
+};
+$("upFile").onchange = () => { const f = $("upFile").files[0]; if (f && !$("upTitle").value) $("upTitle").value = f.name.replace(/\.[^.]+$/, "").slice(0, 100); };
+const mb = (n) => (n / 1048576).toFixed(0) + " MB";
+$("upStop").onclick = () => { if (upAbort) upAbort.stop = true; };
+
+async function upPutChunks(session, file, state) {
+  const CH = 16 * 1024 * 1024; // multiple of 256 KiB
+  let start = 0, tries = 0;
+  while (true) {
+    if (state.stop) throw new Error("أُوقف الرفع.");
+    const end = Math.min(start + CH, file.size);
+    let r;
+    try {
+      r = await fetch(session, { method: "PUT", headers: { "Content-Range": `bytes ${start}-${end - 1}/${file.size}` }, body: file.slice(start, end) });
+    } catch { r = null; }
+    if (r && (r.status === 200 || r.status === 201)) return await r.json();
+    if (r && r.status === 308) {
+      const range = r.headers.get("Range"); start = range ? +range.split("-")[1] + 1 : end; tries = 0;
+    } else {
+      if (r && r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429) throw new Error("رفض يوتيوب الملف (" + r.status + ").");
+      if (++tries > 8) throw new Error("انقطع الاتصال عدة مرات. أعد المحاولة.");
+      $("upMsg").textContent = "انقطع الاتصال، أحاول المتابعة من حيث توقّف…";
+      await new Promise((ok) => setTimeout(ok, Math.min(30000, 1000 * 2 ** tries)));
+      try {
+        const q = await fetch(session, { method: "PUT", headers: { "Content-Range": `bytes */${file.size}` } });
+        if (q.status === 200 || q.status === 201) return await q.json();
+        if (q.status === 308) { const range = q.headers.get("Range"); start = range ? +range.split("-")[1] + 1 : 0; }
+      } catch {}
+    }
+    $("upBar").style.width = (100 * start / file.size).toFixed(1) + "%";
+    $("upMsg").textContent = `جارٍ الرفع… ${mb(start)} من ${mb(file.size)} (${(100 * start / file.size).toFixed(0)}%) — لا تغلق الصفحة`;
+  }
+}
+
+$("upGo").onclick = async () => {
+  const file = $("upFile").files[0], channel = $("upCh").value, title = $("upTitle").value.trim();
+  if (!channel) return ($("upMsg").textContent = "اربط قناة أولًا.");
+  if (!file) return ($("upMsg").textContent = "اختر ملف الفيديو.");
+  if (!title || /[<>]/.test(title)) return ($("upMsg").textContent = "اكتب عنوانًا (بدون < أو >).");
+  const state = (upAbort = { stop: false });
+  const guard = (e) => { e.preventDefault(); e.returnValue = ""; };
+  window.addEventListener("beforeunload", guard);
+  $("upGo").disabled = true; $("upStop").style.display = ""; $("upBar").style.width = "0";
+  try {
+    const privacy = $("upPriv").value;
+    const { upload_id } = await up({ action: "started", channel, title, privacy, bytes: file.size });
+    const { token } = await up({ action: "token", channel });
+    const tags = $("upTags").value.split(/[,،]/).map((t) => t.trim().replace(/[<>]/g, "")).filter(Boolean).slice(0, 30);
+    const meta = { snippet: { title, description: $("upDesc").value.replace(/[<>]/g, ""), tags, categoryId: "27", defaultLanguage: "ar" }, status: { privacyStatus: privacy, selfDeclaredMadeForKids: false } };
+    const init = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Length": String(file.size), "X-Upload-Content-Type": file.type || "video/mp4" },
+      body: JSON.stringify(meta),
+    });
+    if (!init.ok) { const j = await init.json().catch(() => ({})); throw new Error(j?.error?.errors?.[0]?.reason === "quotaExceeded" ? UPERR.app_quota : (j?.error?.message || "تعذّر بدء الرفع (" + init.status + ").")); }
+    const session = init.headers.get("Location");
+    if (!session) throw new Error("لم يُرجع يوتيوب رابط الرفع.");
+    const video = await upPutChunks(session, file, state);
+    $("upBar").style.width = "100%";
+    const th = $("upThumb").files[0];
+    let thumbNote = "";
+    if (th) {
+      const t2 = (await up({ action: "token", channel })).token;
+      const tr = await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(video.id)}&uploadType=media`, { method: "POST", headers: { Authorization: `Bearer ${t2}`, "Content-Type": th.type }, body: th });
+      thumbNote = tr.ok ? " والصورة المصغّرة وُضعت." : " (لم تُقبل الصورة المصغّرة: تحتاج قناة موثّقة.)";
+    }
+    const fin = await up({ action: "finished", upload_id, video_id: video.id });
+    const forced = fin.privacy && fin.privacy !== privacy;
+    $("upMsg").innerHTML = `✅ رُفع الفيديو: <a href="https://youtu.be/${esc(video.id)}" target="_blank" rel="noopener" class="ltr">youtu.be/${esc(video.id)}</a>${thumbNote}` +
+      (forced ? `<br><span class="bad">يوتيوب جعله «${esc(fin.privacy)}» لأن تطبيق Berrah DM لم يجتز مراجعة Google بعد. غيّر الظهور يدويًا من YouTube Studio.</span>` : "") +
+      `<br><span class="muted">يعالج يوتيوب الفيديو الآن، وقد يستغرق ذلك دقائق قبل أن يُشاهَد.</span>`;
+    upLoad();
+  } catch (e) { $("upMsg").textContent = "خطأ: " + e.message; }
+  window.removeEventListener("beforeunload", guard);
+  $("upGo").disabled = false; $("upStop").style.display = "none"; upAbort = null;
+};
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (location.hash === "#upload" || q.has("yt_ok") || q.has("yt_error")) setTimeout(() => {
+    document.querySelector('#tabs [data-t="up"]').click();
+    if (q.has("yt_ok")) $("upConnMsg").textContent = "✅ رُبطت القناة.";
+    if (q.has("yt_error")) $("upConnMsg").textContent = YTERR[q.get("yt_error")] || "تعذّر الربط.";
+    history.replaceState(null, "", "yt.html");
+  }, 300);
+})();
 
 start().then(() => { initRadar(); stList(); });
 </script>
